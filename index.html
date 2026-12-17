@@ -47,7 +47,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 #bsp{width:62px;height:62px;right:16px;bottom:118px;background:rgba(255,255,255,.12);--st:1;--sc:#4cd964}
 #bsp.on{background:rgba(255,255,255,.3)}
 #bsp::before{background:conic-gradient(var(--sc) calc(var(--st) * 360deg),rgba(255,255,255,.12) 0)}
-.btn.def#bs{background:rgba(240,140,30,.28)}.btn.def#bs.on{background:rgba(240,140,30,.5)}
+.btn.def#bs{background:rgba(240,140,30,.28)}.btn.def#bs.risk{background:rgba(225,45,45,.55);box-shadow:0 0 0 3px rgba(255,80,80,.7)}.btn.def#bs.on{background:rgba(240,140,30,.5)}
 .btn.def#bp{background:rgba(40,170,130,.28)}.btn.def#bp.on{background:rgba(40,170,130,.5)}
 #flash{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(56px,16vw,120px);color:var(--gold);text-shadow:0 6px 0 #7a5a00,0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;z-index:7;white-space:nowrap;text-align:center}
 #flash small{display:block;font-size:.3em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5)}
@@ -699,18 +699,20 @@ function doSetPiece(pd){
   state='play';
 }
 function steal(q,o){q.s.tk++;o.s.loss++;if(Math.abs(q.y-(q.team?0:L))<L*0.55)for(const f of players)if(f.team===q.team&&f.role==='f'&&f!==human)f.runT=1.8;if(o===human||(o.team===0&&MODE!=='player'))lostT=clock;give(q);o.kickCd=0.6;o.vx*=0.3;o.vy*=0.3;if(q.team===0&&q.role!=='gk'&&MODE!=='player')human=q;charging=false;power=0;}
+function tkAngle(q,o){const d=hyp(q.x-o.x,q.y-o.y)||1,sp=hyp(o.vx,o.vy),fx=sp>30?o.vx/sp:o.fx,fy=sp>30?o.vy/sp:o.fy;const c=((q.x-o.x)*fx+(q.y-o.y)*fy)/d;return c<-0.45?'behind':c<0.3?'side':'front';}
 function tackles(dt){
   const o=ball.owner;if(!o||o.fixed||(o.role==='gk'&&inOwnBox(o)))return;
   for(const q of players){
     if(q.team===o.team)continue;const d=hyp(q.x-o.x,q.y-o.y);
-    if(q.lunge>0&&d<PR*2+10){q.lunge=0;
-      const behind=((q.x-o.x)*o.fx+(q.y-o.y)*o.fy)/(d||1)<-0.35,ok=o.protect<=0.3&&rnd()<0.45+q.a.tak*0.004-o.a.dri*0.0015;
-      if(q.role!=='gk'&&rnd()<(behind?0.6:ok?0.06:0.25)){callFoul(q,o,behind);return;}
+    if(q.lunge>0&&d<PR*2+12){q.lunge=0;const ang=tkAngle(q,o),tk=q.a.tak/99;
+      const ok=o.protect<=0.3&&rnd()<(0.5+tk*0.4-o.a.dri*0.0015)*(ang==='behind'?0.75:ang==='side'?0.95:1.05);
+      const pf=ok?{front:0.04,side:0.1,behind:0.32}[ang]*(1.3-tk*0.6):{front:0.18,side:0.3,behind:0.55}[ang];
+      if(q.role!=='gk'&&rnd()<pf){callFoul(q,o,ang==='behind');return;}
       if(ok){steal(q,o);return;}q.kickCd=0.6;q.vx*=0.2;q.vy*=0.2;continue;}
-    if(o.protect>0||q.kickCd>0||d>PR*2+5)continue;
+    if(o.protect>0||q.kickCd>0||d>PR*2+5)continue;const ang=tkAngle(q,o);
     let rate=q.team===1?D().tk:1.3;if(o===human)rate*=1.2;if(q===human)rate=1.3;
-    rate*=(0.55+q.a.tak/99*0.9)*(1.35-o.a.dri/99*0.7)*(o===human&&hyp(o.vx,o.vy)<60?0.5:1);
-    if(rnd()<rate*dt){if(q.role!=='gk'&&rnd()<0.07*(1.4-q.a.tak/99)){callFoul(q,o,false);return;}steal(q,o);return;}
+    rate*=(0.55+q.a.tak/99*0.9)*(1.35-o.a.dri/99*0.7)*(o===human&&hyp(o.vx,o.vy)<60?0.5:1)*{front:1,side:0.6,behind:0.22}[ang];
+    if(rnd()<rate*dt){if(q.role!=='gk'&&rnd()<{front:0.04,side:0.08,behind:0.3}[ang]*(1.4-q.a.tak/99)){callFoul(q,o,ang==='behind');return;}steal(q,o);return;}
   }
 }
 function banner(t,big,sub){flash.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'');flash.classList.toggle('small',!big);flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');}
@@ -938,6 +940,7 @@ function updUI(){
   if(mode!==lastMode){lastMode=mode;
     const lab={atk:['PASS','SCHUSS'],def:['WECHSEL','GRÄTSCHE'],call:['FORDERN','GRÄTSCHE'],throw:['WURF','WEIT'],corner:['PASS','FLANKE'],goalkick:['PASS','WEIT'],free:['PASS','SCHUSS'],pen:['PASS','SCHUSS']}[mode]||['PASS','SCHUSS'];
     bp.firstChild.textContent=lab[0];bs.firstChild.textContent=lab[1];const d=mode==='def'||mode==='call';bs.classList.toggle('def',d);bp.classList.toggle('def',d);}
+  {const o_=ball.owner,rk=!!(o_&&o_.team!==human.team&&hyp(o_.x-human.x,o_.y-human.y)<70&&tkAngle(human,o_)==='behind'&&!o_.fixed);if(rk!==bs.classList.contains('risk'))bs.classList.toggle('risk',rk);}
   bs.style.setProperty('--p',power.toFixed(3));
   if(human){bsp.style.setProperty('--st',human.st.toFixed(3));bsp.style.setProperty('--sc',stCol(human.st));}
   const min=MODE==='train'&&TR?`${Math.min(TR.n,TR.max)}/${TR.max}`:gameMin(),h=score[0]+'|'+score[1]+'|'+min;
@@ -1179,7 +1182,7 @@ function saveScreen(){const keys=Object.keys(localStorage).filter(k=>k.startsWit
   <div class="lab">Spielstand laden</div><textarea id="ld" data-in="ld" style="width:100%;height:90px;border-radius:12px;background:#0a2213;color:#fff;border:2px solid #2f8a45;font:12px monospace;padding:8px" placeholder="Hier einfügen"></textarea><button class="ghost" data-act="ld">Laden</button><p class="note" id="svm"></p>
   <button class="ghost" data-act="b">Zurück</button>`,{in_ld:()=>{},b:home,cp:()=>{navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>{$('svm').textContent='Kopiert!';},()=>{$('svm').textContent='Kopieren nicht möglich – bitte Text markieren.';});},
   ld:()=>{try{const d=JSON.parse($('ld').value);let n=0;for(const k in d)if(k.startsWith('golazo.')&&typeof d[k]==='string'){localStorage.setItem(k,d[k]);n++;}$('svm').textContent=n+' Einträge geladen. Seite lädt neu …';setTimeout(()=>location.reload(),900);}catch(_){$('svm').textContent='Der Text ist kein gültiger Spielstand.';}}});}
-function tutorial(next){const steps=[['Willkommen bei Golazo!','Links irgendwo hintippen und ziehen = laufen. Der gelbe Pfeil zeigt deinen Spieler.'],['Passen & Schießen','PASS kurz tippen = flach, halten = hoch. SCHUSS halten = mehr Kraft. Nah am Tor geht jeder Schuss automatisch in die beste Ecke.'],['Verteidigen','Ohne Ball: WECHSEL zum nächsten Spieler, GRÄTSCHE von vorne – von hinten gibt es oft Foul!'],['Tipps','SPRINT kostet Ausdauer. Doppeltipp auf Sprint = Übersteiger. Pause oben rechts: Taktik und Auswechseln.']];let i=0;
+function tutorial(next){const steps=[['Willkommen bei Golazo!','Links irgendwo hintippen und ziehen = laufen. Der gelbe Pfeil zeigt deinen Spieler.'],['Passen & Schießen','PASS kurz tippen = flach, halten = hoch. SCHUSS halten = mehr Kraft. Nah am Tor zielt der Schuss automatisch in die beste Ecke – je näher, desto genauer.'],['Verteidigen','Ohne Ball: WECHSEL zum nächsten Spieler. Ball erobern: dem Gegner in den Laufweg stellen (ohne Knopf) oder GRÄTSCHE von vorne/seitlich. Leuchtet GRÄTSCHE rot, stehst du hinter ihm = Foulgefahr! Am PC: WASD/Pfeile, Leertaste/K = Schuss/Grätsche, J = Pass/Wechsel, Shift = Sprint.'],['Tipps','SPRINT kostet Ausdauer. Doppeltipp auf Sprint = Übersteiger. Pause oben rechts: Taktik und Auswechseln.']];let i=0;
   const d=()=>show(`<p class="sub">Kurze Einführung ${i+1}/${steps.length}</p><h2>${steps[i][0]}</h2><p>${steps[i][1]}</p><div class="two"><button class="ghost" data-act="s">Überspringen</button><button class="main" data-act="n">${i<steps.length-1?'Weiter':'Los geht’s'}</button></div>`,{s:()=>{cfg.tut=1;saveCfg();next();},n:()=>{if(++i>=steps.length){cfg.tut=1;saveCfg();next();}else d();}});d();}
 const LSNAP='golazo.live.v1';
 function snapClear(){try{localStorage.removeItem(LSNAP);}catch(_){}}
