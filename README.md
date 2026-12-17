@@ -4,7 +4,18 @@ Fußballspiel fürs Handy im Browser – 11 gegen 11, gesteuert mit Joystick und
 
 ## Spielen
 
-`index.html` im Browser öffnen – keine Installation, keine Abhängigkeiten. Mit GitHub Pages lässt sich das Spiel direkt über eine Web-Adresse spielen.
+Direkt im Browser: **https://chris14-tech.github.io/Golazo/**
+
+## Als App installieren
+
+- **Android / Chrome / Edge:** Seite öffnen, im Hauptmenü auf **„Installieren“** tippen (oder im Browser-Menü „App installieren“).
+- **iPhone / iPad (Safari):** auf **Teilen** tippen, dann **„Zum Home-Bildschirm“**.
+
+Danach startet Golazo mit eigenem Symbol im Vollbild – auch offline.
+
+## Updates
+
+Beim Start lädt die App automatisch die neueste Version. Ist die App schon offen, erscheint ein Hinweis **nur im Hauptmenü** – nie während eines Spiels. Der Spielstand bleibt erhalten.
 
 ## Modi
 

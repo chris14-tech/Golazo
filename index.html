@@ -1792,5 +1792,40 @@ requestAnimationFrame(loop);
 window.__g={get state(){return state},startLive,playFriendly,hub,home,update,camUpdate,render,simRest,get SV(){return SV},set SV(v){SV=v},load,playCareer,simCareer,newClubScreen,newPlayerScreen,get score(){return score}};
 }
 </script>
+<script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
+(()=>{const V='1.1.0',NEWS=['Als App installierbar, auch offline spielbar','Updates kommen nur im Menü, nie während eines Spiels','Freistöße mit Bogen über die Mauer, faire Zweikämpfe, weichere Tastatur'];
+window.GOLAZO_V=V;if(!location.hostname.endsWith('github.io'))return;
+const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
+L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
+const m=document.createElement('meta');m.name='theme-color';m.content='#0f2e1a';h.append(m);
+const am=document.createElement('meta');am.name='apple-mobile-web-app-capable';am.content='yes';h.append(am);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let inst=null,want=null,gone=false,bar=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;addInstall();});
+addEventListener('appinstalled',()=>{inst=null;document.querySelectorAll('.gz-inst').forEach(x=>x.remove());});
+const inMenu=()=>!!(window.__g&&window.__g.state==='menu');
+function addInstall(){if(standalone()||!inMenu())return;const sc=document.getElementById('scr');if(!sc||sc.querySelector('.gz-inst'))return;if(!inst&&!ios)return;
+  const d=document.createElement('div');d.className='box gz-inst';d.style.cssText='margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+  if(inst){d.innerHTML='<span style="flex:1;min-width:160px">📲 <b>Golazo als App</b><br><small class="muted">Eigenes Symbol, Vollbild, auch offline</small></span>';const b=document.createElement('button');b.className='btn2';b.textContent='Installieren';b.style.cssText='min-height:44px;padding:0 16px;border-radius:12px;background:var(--gold);color:#1a1400;font-weight:800;border:0';b.onclick=async()=>{inst.prompt();try{await inst.userChoice}catch(_){}inst=null;d.remove()};d.append(b);}
+  else d.innerHTML='📲 <b>Als App installieren:</b> in Safari unten auf <b>Teilen</b> tippen, dann <b>„Zum Home-Bildschirm“</b>.';
+  sc.append(d);}
+function offer(){if(gone||!want||!inMenu()){hide();return;}if(bar)return;
+  bar=document.createElement('div');bar.setAttribute('role','status');
+  bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:99;width:min(560px,calc(100% - 24px));background:#12391f;border:2px solid #ffd23f;border-radius:16px;padding:12px 14px;color:#fff;font:15px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+  bar.innerHTML='<div style="display:flex;gap:10px;align-items:center"><span style="flex:1">🆕 <b style="color:#ffd23f">Neue Version '+want.v+'</b> ist da!</span></div>'+(want.n.length?'<ul style="margin:6px 0 8px 18px;padding:0;font-size:13.5px;color:#d7e6da">'+want.n.slice(0,3).map(x=>'<li>'+x.replace(/</g,'&lt;')+'</li>').join('')+'</ul>':'');
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;justify-content:flex-end';
+  const go=document.createElement('button');go.textContent='Jetzt aktualisieren';go.style.cssText='min-height:44px;background:#ffd23f;color:#1a1400;border:0;border-radius:12px;padding:0 16px;font:800 15px system-ui;cursor:pointer';
+  go.onclick=async()=>{if(!inMenu())return;go.textContent='Lädt …';try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(_){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(_){}location.reload()};
+  const x=document.createElement('button');x.textContent='Später';x.style.cssText='min-height:44px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:12px;padding:0 14px;font:600 14px system-ui;cursor:pointer';x.onclick=()=>{gone=true;hide()};
+  row.append(x,go);bar.append(row);document.body.append(bar);}
+function hide(){if(bar){bar.remove();bar=null;}}
+const cmp=(a,b)=>{const A=a.split('.').map(Number),B=b.split('.').map(Number);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)-(B[i]||0);}return 0;};
+function check(){if(!navigator.onLine)return;fetch('index.html?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const mv=t.match(/const V='([\d.]+)'/);if(!mv||cmp(mv[1],V)<=0)return;const mn=t.match(/NEWS=\[([^\]]*)\]/);let n=[];try{n=mn?JSON.parse('['+mn[1].replace(/'/g,'"')+']'):[]}catch(_){}if(!want||want.v!==mv[1]){want={v:mv[1],n};gone=false;}offer();}).catch(()=>{});}
+setTimeout(check,4000);setInterval(check,10*60*1000);
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+setInterval(()=>{if(want&&!gone&&inMenu())offer();else hide();addInstall();},800);
+})();</script>
 </body>
 </html>
