@@ -1018,6 +1018,8 @@ function home(){
   });
 }
 function slotInfo(S){if(!S)return null;try{const u=S.world.teams[S.world.uid];if(S.mode==='player')return{ic:'👤',t:'Spielerkarriere',n:S.player.name,d:`Stärke ${ovr(S.player)} · ${u.n} · Liga ${u.lg} · Saison ${S.world.season}`};return{ic:'🏟️',t:'Vereinskarriere',n:S.club.name,d:`Liga ${u.lg} · Saison ${S.world.season} · ${eur(S.club.money)}`};}catch(_){return{ic:'❔',t:'Spielstand',n:'Unbekannt',d:''};}}
+const quickSet=(diff)=>`<div class="box"><b>⚽ Spiel-Einstellungen</b><div class="cols" style="margin-top:6px"><div><div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}</div><div><div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}</div>${diff?`<div><div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}</div>`:''}</div></div>`;
+const quickActs=r=>({seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();}});
 const ago=ts=>{if(!ts)return'';const m=(Date.now()-ts)/60000;return m<2?'gerade eben':m<60?`vor ${Math.round(m)} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} Tag${Math.round(m/1440)>1?'en':''}`;};
 function careerMenu(){
   state='menu';SV=null;const S=[1,2,3].map(i=>load(i));
@@ -1025,7 +1027,8 @@ function careerMenu(){
   <div class="two"><button class="bigb" data-act="np" style="margin:0"><b>👤 Spieler</b><span>Eigener Spieler, Start mit Stärke 20 in Liga 10</span></button><button class="bigb" data-act="nc" style="margin:0"><b>🏟️ Verein</b><span>Trainer & Manager, Liga 10, Stadion mit 500 Plätzen</span></button></div>
   <h3 style="margin:16px 0 6px">Deine Spielstände</h3>
   ${S.map((x,k)=>{const i=k+1,f=slotInfo(x);return f?`<div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:170px"><span class="muted">Spielstand ${i} · ${f.t}${x.ts?' · '+ago(x.ts):''}</span><br><b>${f.ic} ${esc(f.n)}</b><br><small>${esc(f.d)}</small></div><div style="display:flex;gap:8px"><button class="ghost" data-act="del" data-v="${i}" aria-label="Spielstand ${i} löschen" style="margin:0;width:46px">🗑</button><button class="main" data-act="cont" data-v="${i}" style="margin:0;min-width:120px">Fortsetzen</button></div></div>`:`<div class="box muted">Spielstand ${i} · <i>leer</i></div>`;}).join('')}
-  <button class="ghost" data-act="back">Zurück</button>`,{
+  ${quickSet(false)}
+  <button class="ghost" data-act="back">Zurück</button>`,{...quickActs(careerMenu),
     back:home,
     cont:v=>{const x=load(+v);if(x){SV=x;hub('a');}else careerMenu();},
     del:v=>{const f=slotInfo(load(+v));show(`<h2>Spielstand ${v} löschen?</h2><div class="box"><b>${f?f.ic+' '+esc(f.n):''}</b><br><small>${f?esc(f.t+' · '+f.d):''}</small></div><p>Das kann nicht rückgängig gemacht werden.</p><div class="two"><button class="ghost" data-act="no">Abbrechen</button><button class="main" data-act="yes" style="background:#e5484d;color:#fff">Löschen</button></div>`,{no:careerMenu,yes:()=>{localStorage.removeItem(SLOTK(+v));try{const sn=snapLoad();if(sn&&sn.slot===+v)snapClear();}catch(_){}careerMenu();}});},
@@ -1272,8 +1275,9 @@ function modesMenu(){
   <button class="bigb" data-act="ha"><b>Hallenfußball</b><span>5 gegen 5 mit Banden, kein Aus</span></button>
   <button class="bigb" data-act="pm"><b>Elfmeter-Minispiel</b><span>Schnelles Elfmeterschießen gegen den Computer</span></button>
   <button class="bigb" data-act="du"><b>Elfmeter-Duell · 2 Spieler</b><span>Zu zweit an einem Handy</span></button>
+  ${quickSet(true)}
   <button class="ghost" data-act="back">Zurück</button>`,
-  {wc:wcMenu,ch:chMenu,tr:trainMenu,ha:playHalle,pm:()=>shootoutScreen({u:{n:cfg.name.trim()||'Mein Team',r:60},o:{n:'Elfmeter-Profis',r:60},label:'Elfmeter-Minispiel',noET:true},[0,0],w=>show(`<h2>${w==='u'?'Gewonnen! 🏆':'Verloren'}</h2><button class="main" data-act="a">Nochmal</button><button class="ghost" data-act="b">Zurück</button>`,{a:()=>modesMenu(),b:modesMenu})),du:duelScreen,back:home});
+  {...quickActs(modesMenu),wc:wcMenu,ch:chMenu,tr:trainMenu,ha:playHalle,pm:()=>shootoutScreen({u:{n:cfg.name.trim()||'Mein Team',r:60},o:{n:'Elfmeter-Profis',r:60},label:'Elfmeter-Minispiel',noET:true},[0,0],w=>show(`<h2>${w==='u'?'Gewonnen! 🏆':'Verloren'}</h2><button class="main" data-act="a">Nochmal</button><button class="ghost" data-act="b">Zurück</button>`,{a:()=>modesMenu(),b:modesMenu})),du:duelScreen,back:home});
 }
 function playHalle(){
   const o=OPPS[cfg.opp],r1=clamp(DIFFR[cfg.diff],30,99);
@@ -1827,7 +1831,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.2.0',NEWS=['Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.2.1',NEWS=['Spieldauer & Wetter jetzt auch direkt bei Karriere und Weitere Modi','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
