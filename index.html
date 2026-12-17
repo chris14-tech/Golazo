@@ -1018,8 +1018,18 @@ function home(){
   });
 }
 function slotInfo(S){if(!S)return null;try{const u=S.world.teams[S.world.uid];if(S.mode==='player')return{ic:'👤',t:'Spielerkarriere',n:S.player.name,d:`Stärke ${ovr(S.player)} · ${u.n} · Liga ${u.lg} · Saison ${S.world.season}`};return{ic:'🏟️',t:'Vereinskarriere',n:S.club.name,d:`Liga ${u.lg} · Saison ${S.world.season} · ${eur(S.club.money)}`};}catch(_){return{ic:'❔',t:'Spielstand',n:'Unbekannt',d:''};}}
-const quickSet=(diff)=>`<div class="box"><b>⚽ Spiel-Einstellungen</b><div class="cols" style="margin-top:6px"><div><div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}</div><div><div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}</div>${diff?`<div><div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}</div>`:''}</div></div>`;
-const quickActs=r=>({seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();}});
+const msSum=()=>`${DIFFS[cfg.diff]}${cfg.dyn?' (dyn.)':''} · ${DURS[cfg.dur]} Min · ${cfg.wx?'Immer Sonne':'Wetter Zufall'}`;
+const quickSet=()=>`<button class="bigb" data-act="ms" style="margin-top:10px"><b>⚙️ Spiel-Einstellungen</b><span>${msSum()}</span></button>`;
+const quickActs=r=>({ms:()=>matchSettings(r)});
+function matchSettings(back){const r=()=>matchSettings(back);
+  show(`<h2>Spiel-Einstellungen</h2><p class="sub">Gilt ab jetzt als Standard für alle Spiele</p>
+  <div class="box"><div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}
+  <div class="lab">Dynamische Schwierigkeit</div>${seg('dyn',['Aus','An'],cfg.dyn?1:0)}<p class="muted" style="margin:4px 0 0">Nach mehreren Niederlagen wird es etwas leichter, nach Siegen schwerer.</p>
+  <div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}
+  <div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}</div>
+  <button class="main" data-act="ok">Fertig</button>`,{
+    seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},
+    ok:()=>back()});}
 const ago=ts=>{if(!ts)return'';const m=(Date.now()-ts)/60000;return m<2?'gerade eben':m<60?`vor ${Math.round(m)} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} Tag${Math.round(m/1440)>1?'en':''}`;};
 function careerMenu(){
   state='menu';SV=null;const S=[1,2,3].map(i=>load(i));
@@ -1027,7 +1037,7 @@ function careerMenu(){
   <div class="two"><button class="bigb" data-act="np" style="margin:0"><b>👤 Spieler</b><span>Eigener Spieler, Start mit Stärke 20 in Liga 10</span></button><button class="bigb" data-act="nc" style="margin:0"><b>🏟️ Verein</b><span>Trainer & Manager, Liga 10, Stadion mit 500 Plätzen</span></button></div>
   <h3 style="margin:16px 0 6px">Deine Spielstände</h3>
   ${S.map((x,k)=>{const i=k+1,f=slotInfo(x);return f?`<div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:170px"><span class="muted">Spielstand ${i} · ${f.t}${x.ts?' · '+ago(x.ts):''}</span><br><b>${f.ic} ${esc(f.n)}</b><br><small>${esc(f.d)}</small></div><div style="display:flex;gap:8px"><button class="ghost" data-act="del" data-v="${i}" aria-label="Spielstand ${i} löschen" style="margin:0;width:46px">🗑</button><button class="main" data-act="cont" data-v="${i}" style="margin:0;min-width:120px">Fortsetzen</button></div></div>`:`<div class="box muted">Spielstand ${i} · <i>leer</i></div>`;}).join('')}
-  ${quickSet(false)}
+  ${quickSet()}
   <button class="ghost" data-act="back">Zurück</button>`,{...quickActs(careerMenu),
     back:home,
     cont:v=>{const x=load(+v);if(x){SV=x;hub('a');}else careerMenu();},
@@ -1044,14 +1054,15 @@ function startNew(m){const go=n=>{NEWSLOT=n;SV=null;m==='player'?newPlayerScreen
 function settingsMenu(){
   const r=()=>settingsMenu(),G=(t,x)=>`<div class="box"><b>${t}</b><div class="cols" style="margin-top:6px">${x}</div></div>`,F=(l,x)=>`<div><div class="lab">${l}</div>${x}</div>`;
   show(`<h2>Einstellungen</h2>
-  ${G('⚽ Spiel',F('Spieldauer',seg('dur',DURS.map(d=>d+' Min'),cfg.dur))+F('Wetter',seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0))+F('Tor-Wiederholung',seg('rpl',['An','Aus'],cfg.replay?0:1)))}
+  ${quickSet()}
+  ${G('🎬 Anzeige',F('Tor-Wiederholung',seg('rpl',['An','Aus'],cfg.replay?0:1)))}
   ${G('🎮 Steuerung',F('Knopfgröße',seg('bsz',['Klein','Mittel','Groß'],cfg.bsz))+F('Knöpfe auf Seite',seg('lh',['Rechts','Links'],cfg.left?1:0))+F('Vibration',seg('vib',['An','Aus'],cfg.vib?0:1))+F('Schuss-Pfeil',seg('aim',['An','Aus'],cfg.aimHint===0?1:0)))}
   ${G('🔊 Ton',F('Ton',seg('snd',['An','Aus'],cfg.snd?0:1))+F('Effekte-Lautstärke',seg('vfx',['Aus','Leise','Laut'],cfg.vfx))+F('Musik im Menü',seg('mus',['Aus','Leise','Laut'],cfg.music?cfg.vmu:0)))}
   ${G('🖥️ Grafik',F('Zoom',seg('zm',['Nah','Mittel','Weit'],cfg.zoom))+F('Leistungsmodus (ältere Handys)',seg('low',['Aus','An'],cfg.low?1:0)))}
   <div class="box"><b>💾 Spielstände</b><div class="two" style="margin-top:8px"><button class="ghost" data-act="sav">Sichern / Laden</button><button class="ghost" data-act="car">Karriere-Spielstände</button></div></div>
   <div class="box"><b>❓ Hilfe</b>${HELP}${window.GOLAZO_V?`<p class="muted" style="margin:6px 0 0">Version ${window.GOLAZO_V}</p>`:''}</div>
   <button class="main" data-act="back">Zurück</button>`,{
-    back:home,sav:saveScreen,car:careerMenu,
+    back:home,sav:saveScreen,car:careerMenu,...quickActs(r),
     seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},seg_rpl:v=>{cfg.replay=v==='0';saveCfg();r();},
     seg_bsz:v=>{cfg.bsz=+v;saveCfg();applyCtl();r();},seg_lh:v=>{cfg.left=v==='1';saveCfg();applyCtl();r();},seg_vib:v=>{cfg.vib=v==='0';saveCfg();r();},seg_aim:v=>{cfg.aimHint=v==='0'?1:0;saveCfg();r();},
     seg_snd:v=>{cfg.snd=v==='0';saveCfg();r();},seg_vfx:v=>{cfg.vfx=+v;saveCfg();ac();r();},seg_mus:v=>{cfg.music=v!=='0';if(v!=='0')cfg.vmu=+v;saveCfg();ac();r();},
@@ -1073,13 +1084,10 @@ function friendlyMenu(){
    <div class="lab">Formation</div>${formSel(FORMS[cfg.form]?cfg.form:"4-4-2","fm")}
   </div><div class="box"><b>⚽ Das Spiel</b>
    <div class="lab">Gegner</div><div class="chips">${OPPS.map((o,i)=>`<button class="chip${i===cfg.opp?' sel':''}" data-act="opp" data-v="${i}"><i style="background:${o.c}"></i>${esc(o.n)}</button>`).join('')}</div>
-   <div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}
-   <div class="lab">Dynamische Schwierigkeit</div>${seg('dyn',['Aus','An'],cfg.dyn?1:0)}
-   <div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}
-   <div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}
+   ${quickSet()}
   </div></div>
   <div style="position:sticky;bottom:-16px;margin:0 -16px -16px;padding:10px 16px 16px;background:linear-gradient(transparent,#0f2e1a 30%);display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="ghost" data-act="back" style="margin:0">Zurück</button><button class="main" data-act="go" style="margin:0">Anpfiff</button></div>`,{
-    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},
+    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},...quickActs(r),
     back:home,go:()=>cfg.tut?playFriendly():tutorial(playFriendly)
   });
 }
@@ -1275,7 +1283,7 @@ function modesMenu(){
   <button class="bigb" data-act="ha"><b>Hallenfußball</b><span>5 gegen 5 mit Banden, kein Aus</span></button>
   <button class="bigb" data-act="pm"><b>Elfmeter-Minispiel</b><span>Schnelles Elfmeterschießen gegen den Computer</span></button>
   <button class="bigb" data-act="du"><b>Elfmeter-Duell · 2 Spieler</b><span>Zu zweit an einem Handy</span></button>
-  ${quickSet(true)}
+  ${quickSet()}
   <button class="ghost" data-act="back">Zurück</button>`,
   {...quickActs(modesMenu),wc:wcMenu,ch:chMenu,tr:trainMenu,ha:playHalle,pm:()=>shootoutScreen({u:{n:cfg.name.trim()||'Mein Team',r:60},o:{n:'Elfmeter-Profis',r:60},label:'Elfmeter-Minispiel',noET:true},[0,0],w=>show(`<h2>${w==='u'?'Gewonnen! 🏆':'Verloren'}</h2><button class="main" data-act="a">Nochmal</button><button class="ghost" data-act="b">Zurück</button>`,{a:()=>modesMenu(),b:modesMenu})),du:duelScreen,back:home});
 }
@@ -1831,7 +1839,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.2.1',NEWS=['Spieldauer & Wetter jetzt auch direkt bei Karriere und Weitere Modi','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.2.2',NEWS=['Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
