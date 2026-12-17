@@ -318,10 +318,11 @@ function kickoff(team){
   shotQ=-9;qShotAt=0;
   for(const p of players){p.x=p.hx;p.y=p.hy;p.vx=p.vy=0;p.fx=0;p.fy=p.team?1:-1;p.kickCd=0;p.lunge=0;p.protect=0;p.fixed=false;p.setType=null;p.st=Math.min(1,p.st+0.15);}
   const k=players.find(p=>p.team===team&&p.role==='f')||players.find(p=>p.team===team&&p.role!=='gk')||players.find(p=>p.team===team);k.x=W/2;k.y=L/2+(team?-13:13);
-  koLock(team,k,1);ball.vx=ball.vy=0;ball.z=0;ball.vz=0;ball.passer=null;give(k);k.protect=1.2;ball.ko={team,k};
+  koLock(team,k,1);ball.vx=ball.vy=0;ball.z=0;ball.vz=0;ball.passer=null;give(k);k.protect=1.2;ball.ko={team,k,t:clock};
   human=MODE==='player'?me:(team===0?k:(players.find(p=>p.team===0&&p.role==='f')||players.find(p=>p.team===0)));
   cam.x=W/2;cam.y=L/2;charging=false;power=0;
 }
+function koMate(k){const own=k.team===0?1:-1;let b=null,bd=1e9;for(const m of players){if(m===k||m.team!==k.team||m.role==='gk'||m.role==='d')continue;const dy=(m.y-L/2)*own;if(dy<20)continue;const d=hyp(m.x-k.x,m.y-k.y)+Math.abs(m.x-W/2)*0.3+(m.role==='f'?60:0);if(d<bd){bd=d;b=m;}}return b;}
 function koLock(team,k,hard){for(const p of players){if(p===k||p.role==='gk')continue;const own=p.team===0?1:-1;let dy=p.y-L/2;
     if(dy*own<14){p.y=L/2+own*14;dy=p.y-L/2;}
     if(p.team!==team){const dx=p.x-W/2,d=hyp(dx,dy);if(d<96){const ux=d>1?dx/d:(p.x<W/2?-1:1),uy=d>1?dy/d:own;let nx=W/2+ux*96,ny=L/2+uy*96;if((ny-L/2)*own<14)ny=L/2+own*14;p.x=nx;p.y=ny;}}
@@ -402,7 +403,9 @@ function doShot(p,pw){
   if(!['corner','pen','free','throw'].includes(p.setType)&&(((dx*gx+dy*gy)/gl>0.15&&gl<700)||(gl<340&&Math.abs(p.x-W/2)<260))){
     let cx;
     if(gl<340&&Math.abs(p.x-W/2)<260){const g=players.find(q=>q.team!==p.team&&q.role==='gk'),gkx=g?g.x:W/2,k=gl<185?0.36:0.27;let bs=-1e9;
-      for(const sx of[-k,-k*0.4,k*0.4,k]){const c=W/2+sx*GW;let sc=Math.abs(c-gkx)*1.5-Math.abs(c-p.x)*0.15;for(const q of players){if(q.team===p.team||q.role==='gk')continue;const t=((q.x-p.x)*(c-p.x)+(q.y-p.y)*gy)/((c-p.x)**2+gy*gy);if(t>0.05&&t<0.95&&hyp(q.x-(p.x+(c-p.x)*t),q.y-(p.y+gy*t))<16)sc-=60;}if(sc>bs){bs=sc;cx=c;}}
+      const gky=g?g.y:p.y+gy,reach=g?PR+BR+9+g.a.gk/18:20;
+      for(const sx of[-k,-k*0.55,k*0.55,k]){const c=W/2+sx*GW,vx=c-p.x,vy=gy,ll=hyp(vx,vy);let t=((gkx-p.x)*vx+(gky-p.y)*vy)/(ll*ll);t=clamp(t,0,1);const perp=hyp(gkx-(p.x+vx*t),gky-(p.y+vy*t));
+        let sc=(perp-reach*0.8)*1.6-t*ll*0.06-ll*0.05;for(const q of players){if(q.team===p.team||q.role==='gk')continue;const t=((q.x-p.x)*(c-p.x)+(q.y-p.y)*gy)/((c-p.x)**2+gy*gy);if(t>0.05&&t<0.95&&hyp(q.x-(p.x+(c-p.x)*t),q.y-(p.y+gy*t))<16)sc-=60;}if(sc>bs){bs=sc;cx=c;}}
       auto=true;}
     else{let side=clamp(dx*2.5,-1,1);if(Math.abs(side)<0.3)side=p.x<W/2?1:-1;cx=W/2+Math.sign(side)*GW*0.3;}
     const wk=weakFoot(p,cx);err=shotErr(p,gl,pw,wk);if(wk&&p===human&&(5-(p.wf||3))>=2)banner('Schwacher Fuß',false);const ax=cx+err.lat-p.x,al=hyp(ax,gy);dx=ax/al;dy=gy/al;}
@@ -418,6 +421,7 @@ function doShot(p,pw){
 let passHeld=false,passT0=0,shotQ=-9,qShotAt=0;
 function passUp(){
   if(!passHeld)return;passHeld=false;if(state!=='play'||!human||ball.owner!==human)return;
+  if(ball.ko&&ball.ko.k===human&&inputVec()[2]<0.3){const bm=koMate(human);if(bm){doPass(human,bm,false);return;}}
   const th=human.setType==='throw',lob=!th&&performance.now()-passT0>300,dir=dirFor(human),m=choosePass(human,dir,th?340:lob?760:640),ps=human;
   if(m){if(lob)doLob(human,m);else doPass(human,m,sprintHeld&&!human.setType);}
   else{human.s.pas++;kick(human,dir[0],dir[1],th?320:lob?520:430,lob?330:0);ball.passer=ps;}
@@ -797,7 +801,7 @@ function update(dt){
   }
   if(state!=='play')return;
   separate(dt);
-  if(ball.ko){if(ball.owner!==ball.ko.k||hyp(ball.x-W/2,ball.y-L/2)>75)ball.ko=null;else koLock(ball.ko.team,ball.ko.k,0);}
+  if(ball.ko){if(ball.owner!==ball.ko.k||hyp(ball.x-W/2,ball.y-L/2)>75)ball.ko=null;else{koLock(ball.ko.team,ball.ko.k,0);const k_=ball.ko.k;if(k_!==human&&clock-ball.ko.t>0.8&&rnd()<0.7){const bm=koMate(k_);if(bm)doPass(k_,bm,false);}else if(k_!==human&&clock-ball.ko.t>0.8)ball.ko.t=clock+9;}}
   {const g=ball.owner,rad=g?(g.role==='gk'&&inOwnBox(g)?95:g.fixed&&(g.setType==='free'||g.setType==='corner')?90:0):0;if(rad)for(const q of players){if(q.team===g.team)continue;const dx=q.x-g.x,dy=q.y-g.y,d=hyp(dx,dy)||1;if(d<rad){const k=(g.fixed?1:Math.min(1,dt*7))*(rad-d);q.x+=dx/d*k;q.y+=dy/d*k;if(q.lunge>0)q.lunge=0;}}}
   if(ball.owner)ballOwned(dt);else ballMove(dt);
   if(checkOut())return;
@@ -911,6 +915,7 @@ function render(now){
   shake*=0.9;const shx=(rnd()-0.5)*shake,shy=(rnd()-0.5)*shake;
   ctx.save();ctx.translate(SW/2+shx,SH/2+shy);ctx.scale(scale,scale);if(landscape)ctx.rotate(Math.PI/2);if(flip)ctx.rotate(Math.PI);ctx.translate(-cam.x,-cam.y);
   if(!PC)buildPitch();ctx.drawImage(PC.c,-PC.M,-PC.M,PC.cw,PC.ch);
+  if(ball.ko){const a_=0.35+0.25*Math.sin(now*5);ctx.save();ctx.strokeStyle=`rgba(255,210,63,${a_})`;ctx.lineWidth=4;ctx.beginPath();ctx.arc(W/2,L/2,91.5,0,Math.PI*2);ctx.stroke();ctx.fillStyle=`rgba(255,210,63,${a_*0.18})`;ctx.fill();ctx.restore();}
   if(LIVE&&state!=='menu'){const wv=Math.min(0.3,clock/MATCH*0.3);if(wv>0.02){ctx.fillStyle=`rgba(120,90,50,${wv})`;for(const yy of[28,L-28]){ctx.beginPath();ctx.ellipse(W/2,yy,80,24,0,0,Math.PI*2);ctx.fill();}ctx.beginPath();ctx.ellipse(W/2,L/2,50,30,0,0,Math.PI*2);ctx.fill();}}
   if(state==='dead'&&pending&&pending.goal){const top=ball.y<L/2,ny=top?-18:L+18,wob=Math.sin(now*28)*3*Math.max(0,freeze-1.2);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(clamp(ball.x,W/2-GW/2+20,W/2+GW/2-20),ny+(top?-wob:wob),26+wob,8+Math.abs(wob),0,0,Math.PI*2);ctx.stroke();}
   const RP=state==='replay'&&rp&&RB.length?rpFrame():null,vis=RP?RP.ps:players;
@@ -967,7 +972,8 @@ function gameMin(){const f=90/MATCH;if(!half){const m=clock*f;return m<45?String
 function hudNames(){$('n0').textContent=TEAM[0].short;$('n1').textContent=TEAM[1].short;$('k0').style.background=TEAM[0].col;$('k1').style.background=TEAM[1].col;}
 
 /* ================= Live-Spiel starten / beenden ================= */
-const dirText=()=>landscape?(flip?'nach links':'nach rechts'):(flip?'nach unten':'nach oben');
+const dirText=(f=flip)=>landscape?(f?'nach links':'nach rechts'):(f?'nach unten':'nach oben');
+const dirArrow=(f=flip)=>landscape?(f?'⬅️':'➡️'):(f?'⬇️':'⬆️');
 function startLive(o){
   MODE=o.mode;flip=rnd()<0.5;LIVE=o;MATCH=DURS[cfg.dur]*60;
   let c1=o.t1.c;if(cdist(c1,o.t0.c)<130)c1=(o.t1.a&&cdist(o.t1.a,o.t0.c)>=130)?o.t1.a:KITS.map(k=>k[1]).sort((a,b)=>cdist(b,o.t0.c)-cdist(a,o.t0.c))[0];
@@ -1114,7 +1120,7 @@ function halftimeScreen(){
   const st=collectStats();
   show(`<p class="sub">Halbzeit · ${esc(TEAM[0].name)} – ${esc(TEAM[1].name)}</p><div class="score">${score[0]} : ${score[1]}</div>${eventsBlock(st)}${statsBlock(st)}
   ${MODE!=='player'?`<button class="ghost" data-act="subs">Auswechseln (${subsUsed[0]}/5)</button>`:'<p class="note">Dein Trainer kümmert sich um die Wechsel.</p>'}
-  <p class="note">Seitenwechsel: ${esc(TEAM[0].short)} spielt in der 2. Halbzeit ${dirText()}. Der Wind dreht mit.</p>
+  <div class="box" style="display:flex;align-items:center;gap:14px"><div style="font-size:46px;line-height:1">${dirArrow(!flip)}</div><div><b>Seitenwechsel</b><br>${esc(TEAM[0].name)} spielt in der 2. Halbzeit <b>${dirText(!flip)}</b>.<br><small class="muted">Der Wind dreht mit.</small></div></div>
   <button class="main" data-act="go">2. Halbzeit</button>`,{subs:()=>subScreen(null,halftimeScreen),go:()=>{ov.classList.add('hide');flip=!flip;state='play';kickoff(1-LIVE.kt);whistle(1);banner('2. Halbzeit · Seitenwechsel',false,TEAM[0].short+' spielt jetzt '+dirText());}});
 }
 function subScreen(sel,back=pauseScreen){
@@ -1844,7 +1850,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.2.3',NEWS=['Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.2.4',NEWS=['Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
