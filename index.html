@@ -1004,28 +1004,55 @@ const HELP=`<details><summary>Steuerung</summary>
 
 function home(){
   state='menu';MODE='friendly';SV=null;
-  const P=load('player'),C=load('club');
+  const nUsed=[1,2,3].filter(i=>localStorage.getItem(SLOTK(i))).length;
   const SN=snapLoad(),dly=dailyCh(),dDone=cfg.daily&&cfg.daily.d===todayKey();
-  show(`<h1>GOLAZO</h1><p class="sub">Arbeitstitel</p>
+  show(`<h1>GOLAZO</h1>
   ${SN?`<div class="box hl"><b>Laufendes Spiel fortsetzen</b><p style="margin:4px 0">${esc(SN.TEAM[0].name)} ${SN.score[0]}:${SN.score[1]} ${esc(SN.TEAM[1].name)}</p><div class="two"><button class="ghost" data-act="snx">Verwerfen</button><button class="main" data-act="snr">Fortsetzen</button></div></div>`:''}
   <button class="bigb" data-act="fr"><b>Freundschaftsspiel</b><span>Schnelles Spiel, 11 gegen 11</span></button>
-  <button class="bigb" data-act="pc"><b>Spielerkarriere</b><span>${P?esc(P.player.name)+' · Stärke '+ovr(P.player)+' · '+esc(P.world.teams[P.world.uid].n)+' · Saison '+P.world.season:'Neu: eigener Spieler, Start mit Stärke 20 in Liga 10'}</span></button>
-  ${P?'<button class="ghost" data-act="pcNew">Neue Spielerkarriere</button>':''}
-  <button class="bigb" data-act="cc"><b>Vereinskarriere</b><span>${C?esc(C.club.name)+' · Liga '+C.world.teams[C.world.uid].lg+' · '+eur(C.club.money):'Neu: Liga 10, Stadion mit 500 Plätzen'}</span></button>
-  ${C?'<button class="ghost" data-act="ccNew">Neue Vereinskarriere</button>':''}
+  <button class="bigb" data-act="car"><b>Karriere</b><span>${nUsed?`Spieler oder Verein · ${nUsed} von ${NSLOT} Spielständen belegt`:'Als Spieler oder als Verein – vom Amateur bis ganz nach oben'}</span></button>
   <button class="bigb" data-act="mo"><b>Weitere Modi</b><span>Weltturnier, Herausforderungen, Training, Halle, Elfmeter, 2 Spieler</span></button>
-  <div class="two"><button class="ghost" data-act="ach">🏅 Erfolge & Bilanz</button><button class="ghost" data-act="sav">💾 Spielstand sichern</button></div>
-  <div class="box"><b>Tägliche Aufgabe${dDone?' ✔':''}</b><p style="margin:4px 0">${esc(dly.t)}: ${esc(dly.d)}</p><button class="sm go" data-act="dly">Spielen</button> <span class="muted">⭐ ${cfg.stars||0}</span></div>
-  <div class="cols"><div><div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}</div><div><div class="lab">Ton</div>${seg('snd',['An','Aus'],cfg.snd?0:1)}</div><div><div class="lab">Knopfgröße</div>${seg('bsz',['Klein','Mittel','Groß'],cfg.bsz)}</div><div><div class="lab">Knöpfe auf Seite</div>${seg('lh',['Rechts','Links'],cfg.left?1:0)}</div><div><div class="lab">Vibration</div>${seg('vib',['An','Aus'],cfg.vib?0:1)}</div><div><div class="lab">Tor-Wiederholung</div>${seg('rpl',['An','Aus'],cfg.replay?0:1)}</div><div><div class="lab">Schuss-Pfeil</div>${seg('aim',['An','Aus'],cfg.aimHint===0?1:0)}</div><div><div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}</div><div><div class="lab">Zoom</div>${seg('zm',['Nah','Mittel','Weit'],cfg.zoom)}</div><div><div class="lab">Leistungsmodus (ältere Handys)</div>${seg('low',['Aus','An'],cfg.low?1:0)}</div><div><div class="lab">Effekte-Lautstärke</div>${seg('vfx',['Aus','Leise','Laut'],cfg.vfx)}</div><div><div class="lab">Musik im Menü</div>${seg('mus',['Aus','Leise','Laut'],cfg.music?cfg.vmu:0)}</div></div>
-  ${HELP}`,{
-    fr:friendlyMenu,mo:modesMenu,ach:achScreen,sav:saveScreen,seg_low:v=>{cfg.low=v==='1';saveCfg();resize();PC=null;home();},dly:()=>startChallenge(dly.id),snr:()=>{const sn=snapLoad();if(sn)resumeMatch(sn);else home();},snx:()=>{snapClear();home();},
-    pc:()=>{if(P){SV=P;hub('a');}else newPlayerScreen();},
-    pcNew:()=>confirmNew('player'),
-    cc:()=>{if(C){SV=C;hub('a');}else newClubScreen();},
-    ccNew:()=>confirmNew('club'),
-    seg_dur:v=>{cfg.dur=+v;saveCfg();home();},
-    seg_snd:v=>{cfg.snd=v==='0';saveCfg();home();},
-    seg_bsz:v=>{cfg.bsz=+v;saveCfg();applyCtl();home();},seg_lh:v=>{cfg.left=v==='1';saveCfg();applyCtl();home();},seg_vib:v=>{cfg.vib=v==='0';saveCfg();home();},seg_rpl:v=>{cfg.replay=v==='0';saveCfg();home();},seg_aim:v=>{cfg.aimHint=v==='0'?1:0;saveCfg();home();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();home();},seg_zm:v=>{cfg.zoom=+v;saveCfg();resize();home();},seg_vfx:v=>{cfg.vfx=+v;saveCfg();ac();home();},seg_mus:v=>{cfg.music=v!=='0';if(v!=='0')cfg.vmu=+v;saveCfg();ac();home();}
+  <div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:170px"><b>Tägliche Aufgabe${dDone?' ✔':''}</b> <span class="muted">⭐ ${cfg.stars||0}</span><p style="margin:2px 0 0">${esc(dly.t)}: ${esc(dly.d)}</p></div><button class="sm go" data-act="dly">Spielen</button></div>
+  <div class="two"><button class="ghost" data-act="set">⚙️ Einstellungen</button><button class="ghost" data-act="ach">🏅 Erfolge & Bilanz</button></div>`,{
+    fr:friendlyMenu,mo:modesMenu,ach:achScreen,set:()=>settingsMenu(),dly:()=>startChallenge(dly.id),snr:()=>{const sn=snapLoad();if(sn)resumeMatch(sn);else home();},snx:()=>{snapClear();home();},
+    car:careerMenu
+  });
+}
+function slotInfo(S){if(!S)return null;try{const u=S.world.teams[S.world.uid];if(S.mode==='player')return{ic:'👤',t:'Spielerkarriere',n:S.player.name,d:`Stärke ${ovr(S.player)} · ${u.n} · Liga ${u.lg} · Saison ${S.world.season}`};return{ic:'🏟️',t:'Vereinskarriere',n:S.club.name,d:`Liga ${u.lg} · Saison ${S.world.season} · ${eur(S.club.money)}`};}catch(_){return{ic:'❔',t:'Spielstand',n:'Unbekannt',d:''};}}
+const ago=ts=>{if(!ts)return'';const m=(Date.now()-ts)/60000;return m<2?'gerade eben':m<60?`vor ${Math.round(m)} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} Tag${Math.round(m/1440)>1?'en':''}`;};
+function careerMenu(){
+  state='menu';SV=null;const S=[1,2,3].map(i=>load(i));
+  show(`<h2>Karriere</h2><p class="sub">Was möchtest du neu starten?</p>
+  <div class="two"><button class="bigb" data-act="np" style="margin:0"><b>👤 Spieler</b><span>Eigener Spieler, Start mit Stärke 20 in Liga 10</span></button><button class="bigb" data-act="nc" style="margin:0"><b>🏟️ Verein</b><span>Trainer & Manager, Liga 10, Stadion mit 500 Plätzen</span></button></div>
+  <h3 style="margin:16px 0 6px">Deine Spielstände</h3>
+  ${S.map((x,k)=>{const i=k+1,f=slotInfo(x);return f?`<div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:170px"><span class="muted">Spielstand ${i} · ${f.t}${x.ts?' · '+ago(x.ts):''}</span><br><b>${f.ic} ${esc(f.n)}</b><br><small>${esc(f.d)}</small></div><div style="display:flex;gap:8px"><button class="ghost" data-act="del" data-v="${i}" aria-label="Spielstand ${i} löschen" style="margin:0;width:46px">🗑</button><button class="main" data-act="cont" data-v="${i}" style="margin:0;min-width:120px">Fortsetzen</button></div></div>`:`<div class="box muted">Spielstand ${i} · <i>leer</i></div>`;}).join('')}
+  <button class="ghost" data-act="back">Zurück</button>`,{
+    back:home,
+    cont:v=>{const x=load(+v);if(x){SV=x;hub('a');}else careerMenu();},
+    del:v=>{const f=slotInfo(load(+v));show(`<h2>Spielstand ${v} löschen?</h2><div class="box"><b>${f?f.ic+' '+esc(f.n):''}</b><br><small>${f?esc(f.t+' · '+f.d):''}</small></div><p>Das kann nicht rückgängig gemacht werden.</p><div class="two"><button class="ghost" data-act="no">Abbrechen</button><button class="main" data-act="yes" style="background:#e5484d;color:#fff">Löschen</button></div>`,{no:careerMenu,yes:()=>{localStorage.removeItem(SLOTK(+v));try{const sn=snapLoad();if(sn&&sn.slot===+v)snapClear();}catch(_){}careerMenu();}});},
+    np:()=>startNew('player'),nc:()=>startNew('club')
+  });
+}
+function startNew(m){const go=n=>{NEWSLOT=n;SV=null;m==='player'?newPlayerScreen():newClubScreen();};const f=freeSlot();if(f){go(f);return;}
+  const S=[1,2,3].map(i=>load(i));
+  show(`<h2>Alle Spielstände belegt</h2><p>Welchen Spielstand soll die neue ${m==='player'?'Spielerkarriere':'Vereinskarriere'} überschreiben?</p>
+  ${S.map((x,k)=>{const f=slotInfo(x);return`<button class="bigb" data-act="pick" data-v="${k+1}"><b>Spielstand ${k+1}: ${f?f.ic+' '+esc(f.n):'leer'}</b><span>${f?esc(f.t+' · '+f.d)+(x.ts?' · '+ago(x.ts):''):''}</span></button>`;}).join('')}
+  <button class="ghost" data-act="back">Abbrechen</button>`,{back:careerMenu,
+    pick:v=>{const f=slotInfo(load(+v));show(`<h2>Wirklich überschreiben?</h2><div class="box"><b>Spielstand ${v}: ${f?f.ic+' '+esc(f.n):''}</b><br><small>${f?esc(f.t+' · '+f.d):''}</small></div><p>Dieser Spielstand wird gelöscht und durch die neue ${m==='player'?'Spielerkarriere':'Vereinskarriere'} ersetzt. Das kann nicht rückgängig gemacht werden.</p><div class="two"><button class="ghost" data-act="no">Abbrechen</button><button class="main" data-act="yes" style="background:#e5484d;color:#fff">Überschreiben</button></div>`,{no:careerMenu,yes:()=>{localStorage.removeItem(SLOTK(+v));go(+v);}});}});}
+function settingsMenu(){
+  const r=()=>settingsMenu(),G=(t,x)=>`<div class="box"><b>${t}</b><div class="cols" style="margin-top:6px">${x}</div></div>`,F=(l,x)=>`<div><div class="lab">${l}</div>${x}</div>`;
+  show(`<h2>Einstellungen</h2>
+  ${G('⚽ Spiel',F('Spieldauer',seg('dur',DURS.map(d=>d+' Min'),cfg.dur))+F('Wetter',seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0))+F('Tor-Wiederholung',seg('rpl',['An','Aus'],cfg.replay?0:1)))}
+  ${G('🎮 Steuerung',F('Knopfgröße',seg('bsz',['Klein','Mittel','Groß'],cfg.bsz))+F('Knöpfe auf Seite',seg('lh',['Rechts','Links'],cfg.left?1:0))+F('Vibration',seg('vib',['An','Aus'],cfg.vib?0:1))+F('Schuss-Pfeil',seg('aim',['An','Aus'],cfg.aimHint===0?1:0)))}
+  ${G('🔊 Ton',F('Ton',seg('snd',['An','Aus'],cfg.snd?0:1))+F('Effekte-Lautstärke',seg('vfx',['Aus','Leise','Laut'],cfg.vfx))+F('Musik im Menü',seg('mus',['Aus','Leise','Laut'],cfg.music?cfg.vmu:0)))}
+  ${G('🖥️ Grafik',F('Zoom',seg('zm',['Nah','Mittel','Weit'],cfg.zoom))+F('Leistungsmodus (ältere Handys)',seg('low',['Aus','An'],cfg.low?1:0)))}
+  <div class="box"><b>💾 Spielstände</b><div class="two" style="margin-top:8px"><button class="ghost" data-act="sav">Sichern / Laden</button><button class="ghost" data-act="car">Karriere-Spielstände</button></div></div>
+  <div class="box"><b>❓ Hilfe</b>${HELP}${window.GOLAZO_V?`<p class="muted" style="margin:6px 0 0">Version ${window.GOLAZO_V}</p>`:''}</div>
+  <button class="main" data-act="back">Zurück</button>`,{
+    back:home,sav:saveScreen,car:careerMenu,
+    seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},seg_rpl:v=>{cfg.replay=v==='0';saveCfg();r();},
+    seg_bsz:v=>{cfg.bsz=+v;saveCfg();applyCtl();r();},seg_lh:v=>{cfg.left=v==='1';saveCfg();applyCtl();r();},seg_vib:v=>{cfg.vib=v==='0';saveCfg();r();},seg_aim:v=>{cfg.aimHint=v==='0'?1:0;saveCfg();r();},
+    seg_snd:v=>{cfg.snd=v==='0';saveCfg();r();},seg_vfx:v=>{cfg.vfx=+v;saveCfg();ac();r();},seg_mus:v=>{cfg.music=v!=='0';if(v!=='0')cfg.vmu=+v;saveCfg();ac();r();},
+    seg_zm:v=>{cfg.zoom=+v;saveCfg();resize();r();},seg_low:v=>{cfg.low=v==='1';saveCfg();resize();PC=null;r();}
   });
 }
 function confirmNew(m){
@@ -1036,18 +1063,20 @@ function confirmNew(m){
 function friendlyMenu(){
   const r=()=>friendlyMenu();
   show(`<h2>Freundschaftsspiel</h2>
-  <div class="cols"><div>
-   <label class="lab" for="tn">Dein Team</label><input type="text" id="tn" data-in="name" maxlength="18" value="${esc(cfg.name)}" autocomplete="off">
+  <div class="cols"><div class="box"><b>👕 Dein Team</b>
+   <label class="lab" for="tn">Name</label><input type="text" id="tn" data-in="name" maxlength="18" value="${esc(cfg.name)}" autocomplete="off">
    <div class="lab">Trikotfarbe</div><div class="sw">${KITS.map(([n,c],i)=>`<button class="swb${i===cfg.kit?' sel':''}" data-act="kit" data-v="${i}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
-   <div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}
-   <div class="lab">Dynamische Schwierigkeit</div>${seg('dyn',['Aus','An'],cfg.dyn?1:0)}
    <div class="lab">Trikotmuster</div>${seg('pat',PATN,cfg.pat)}
    <div class="lab">Formation</div>${formSel(FORMS[cfg.form]?cfg.form:"4-4-2","fm")}
-  </div><div>
+  </div><div class="box"><b>⚽ Das Spiel</b>
    <div class="lab">Gegner</div><div class="chips">${OPPS.map((o,i)=>`<button class="chip${i===cfg.opp?' sel':''}" data-act="opp" data-v="${i}"><i style="background:${o.c}"></i>${esc(o.n)}</button>`).join('')}</div>
+   <div class="lab">Schwierigkeit</div>${seg('diff',DIFFS,cfg.diff)}
+   <div class="lab">Dynamische Schwierigkeit</div>${seg('dyn',['Aus','An'],cfg.dyn?1:0)}
+   <div class="lab">Spieldauer</div>${seg('dur',DURS.map(d=>d+' Min'),cfg.dur)}
+   <div class="lab">Wetter</div>${seg('wx',['Zufall','Immer Sonne'],cfg.wx?1:0)}
   </div></div>
-  <button class="main" data-act="go">Anpfiff</button><button class="ghost" data-act="back">Zurück</button>`,{
-    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},
+  <div style="position:sticky;bottom:-16px;margin:0 -16px -16px;padding:10px 16px 16px;background:linear-gradient(transparent,#0f2e1a 30%);display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="ghost" data-act="back" style="margin:0">Zurück</button><button class="main" data-act="go" style="margin:0">Anpfiff</button></div>`,{
+    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},
     back:home,go:()=>cfg.tut?playFriendly():tutorial(playFriendly)
   });
 }
@@ -1102,11 +1131,15 @@ const CAPG=lg=>lg?[60000,40000,25000,15000,8000,5000,3000,1500,1000,600][lg-1]:5
 const OLDPOS={AB:['IV','IV','LV','RV'],MF:['ZM','ZM','LM','RM','DM','OM'],ST:['ST','ST','LA','RA']};
 const footTxt=p=>(p.ft==='L'?'Linksfuß':'Rechtsfuß')+' · schwacher Fuß '+'★'.repeat(p.wf||3)+'☆'.repeat(5-(p.wf||3));
 function migP(p){if(!p.ft){p.ft=rnd()<0.75?'R':'L';p.wf=[1,2,2,3,3,3,4,4,5][rnd()*9|0];}if(OLDPOS[p.pos]&&p.pos!=='ST'||!p.alt){if(OLDPOS[p.pos]&&p.pos!=='ST')p.pos=OLDPOS[p.pos][rnd()*OLDPOS[p.pos].length|0];else if(p.pos==='ST'&&!p.alt&&rnd()<0.4)p.pos=['LA','RA'][rnd()*2|0];p.alt=p.alt||genAlt(p.pos);}}
-function load(m){try{const S=JSON.parse(localStorage.getItem(KEY[m])||'null');if(!S)return null;
+const SLOTK=n=>'golazo.slot'+n+'.v1',NSLOT=3;let NEWSLOT=null,RESLOT=null;
+(function migrateSlots(){try{for(const m of ['player','club']){const raw=localStorage.getItem(KEY[m]);if(!raw)continue;let n=0;for(let i=1;i<=NSLOT;i++)if(!localStorage.getItem(SLOTK(i))){n=i;break;}if(!n)continue;const S=JSON.parse(raw);S.slot=n;localStorage.setItem(SLOTK(n),JSON.stringify(S));localStorage.removeItem(KEY[m]);}}catch(_){}})();
+const freeSlot=()=>{for(let i=1;i<=NSLOT;i++)if(!localStorage.getItem(SLOTK(i)))return i;return 0;};
+function slotOf(m){for(let i=1;i<=NSLOT;i++){try{const S=JSON.parse(localStorage.getItem(SLOTK(i))||'null');if(S&&S.mode===m)return i;}catch(_){}}return 0;}
+function load(m){try{const key=typeof m==='number'?SLOTK(m):(slotOf(m)?SLOTK(slotOf(m)):KEY[m]);const S=JSON.parse(localStorage.getItem(key)||'null');if(!S)return null;if(typeof m==='number')S.slot=m;
   if(S.mode==='club'){const c=S.club;c.formation=c.formation||'4-4-2';c.lineup=c.lineup||{};c.squad.forEach(migP);(c.market||[]).forEach(migP);(c.youth||[]).forEach(migP);dedupNames(c);c.squad.forEach(p=>{if(p.cy==null)p.cy=2;});c.acad=c.acad||0;c.youth=c.youth||genYouth(c,ulg(S.world));c.mood=c.mood??60;c.train=c.train||'tech';c.rec=c.rec||{};c.reviews=c.reviews||[];if(!c.goal)c.goal=boardGoal(S.world);if(c.rival==null)c.rival=pickRival(S.world);c.pat=c.pat|0;}
   if(S.mode==='player'){const pl=S.player;if(pl.pos==='AB')pl.pos='IV';if(pl.pos==='MF')pl.pos='ZM';}
   return S;}catch(_){return null;}}
-function store(){if(!SV)return;try{localStorage.setItem(KEY[SV.mode],JSON.stringify(SV));}catch(_){}}
+function store(){if(!SV)return;if(!SV.slot){SV.slot=NEWSLOT||freeSlot()||1;NEWSLOT=null;}SV.ts=Date.now();try{localStorage.setItem(SLOTK(SV.slot),JSON.stringify(SV));}catch(_){}}
 const PRE=['FC','SV','TSV','SC','VfB','VfL','Union','Eintracht','Fortuna','Rot-Weiß','Blau-Weiß','Germania','Viktoria','Concordia','SpVgg'];
 const TOWN=['Neustadt','Bergheim','Lindenau','Talstadt','Seewald','Hohenfeld','Altdorf','Kirchberg','Rosenau','Eichental','Steinbach','Mühlental','Waldkirch','Sonnenberg','Hafenstadt','Grünau','Birkenfeld','Felsheim','Wiesental','Burgdorf','Lindholm','Ostheim','Westerau','Brückenau','Falkenstein','Morgental','Erlenbach','Kranichfeld','Silberau','Tannenhain','Löwenstadt','Wolfsgrund','Bärental','Adlerberg','Fuchsau','Hirschfeld','Sternau','Mondsee','Nordhafen','Südheim'];
 const LB=lg=>85-(lg-1)*7;
@@ -1200,7 +1233,7 @@ function snapClear(){try{localStorage.removeItem(LSNAP);}catch(_){}}
 function snapSave(){
   if(!LIVE||!LIVE.ctx||MODE==='train'||!['play','dead','pause','half'].includes(state))return;
   const ix=p=>p?players.indexOf(p):-1,L_={};for(const k in LIVE)if(typeof LIVE[k]!=='function')L_[k]=LIVE[k];
-  const sn={t:Date.now(),MODE,L:L_,TEAM,players:players.map(p=>({...p,from:null})),ball:{...ball,shot:null,owner:ix(ball.owner),target:ix(ball.target),lastP:ix(ball.lastP),passer:ix(ball.passer),offside:ix(ball.offside)},
+  const sn={t:Date.now(),slot:SV&&SV.slot||null,MODE,L:L_,TEAM,players:players.map(p=>({...p,from:null})),ball:{...ball,shot:null,owner:ix(ball.owner),target:ix(ball.target),lastP:ix(ball.lastP),passer:ix(ball.passer),offside:ix(ball.offside)},
     score,clock,half,halfStart,ex,annEx,stops,subsUsed,offStats,pendingSubs:pendingSubs.map(q=>({team:q.team,p:ix(q.p),b:(LIVE['bench'+q.team]||[]).indexOf(q.b)})),flip,TT,events,poss,me:ix(me),human:ix(human),
     st:state==='pause'?prevState:state,pending:pending?{...pending,sc:ix(pending.sc),taker:ix(pending.taker)}:null,freeze,MATCH,wind:LIVE.wind};
   try{localStorage.setItem(LSNAP,JSON.stringify(sn));}catch(_){}
@@ -1208,13 +1241,14 @@ function snapSave(){
 function snapLoad(){try{const sn=JSON.parse(localStorage.getItem(LSNAP)||'null');if(!sn||Date.now()-sn.t>6*3600e3)return null;return sn;}catch(_){return null;}}
 function makeDone(ctx){
   if(!ctx)return(res,st)=>reportScreen(res,st,'',{next:home});
-  if(ctx.k==='car'){const S=load(MODE==='player'?'player':'club');SV=S;const ev=curEvent();return(res,st)=>finishMatch(ev,res,st,false,LIVE);}
+  if(ctx.k==='car'){const S=load(RESLOT||(MODE==='player'?'player':'club'));SV=S;const ev=curEvent();return(res,st)=>finishMatch(ev,res,st,false,LIVE);}
   if(ctx.k==='ch')return(res,st)=>chDone(ctx.id,res,st);
   if(ctx.k==='wc')return(res,st)=>wcDone(res,st,false);
   if(ctx.k==='halle')return(res,st)=>reportScreen(res,st,'',{again:playHalle});
   return(res,st)=>reportScreen(res,st,'',{again:playFriendly});
 }
 function resumeMatch(sn){
+  RESLOT=sn.slot||null;
   MODE=sn.MODE;LIVE=sn.L;TEAM=sn.TEAM;hudNames();players=sn.players;const P=i=>i>=0?players[i]:null;
   ball={...sn.ball,owner:P(sn.ball.owner),target:P(sn.ball.target),lastP:P(sn.ball.lastP),passer:P(sn.ball.passer),offside:P(sn.ball.offside)};
   score=sn.score;clock=sn.clock;half=sn.half;halfStart=sn.halfStart;ex=sn.ex;annEx=sn.annEx;stops=sn.stops;subsUsed=sn.subsUsed;offStats=sn.offStats;flip=sn.flip;TT=sn.TT;events=sn.events;poss=sn.poss;MATCH=sn.MATCH;
@@ -1486,7 +1520,7 @@ function newPlayerScreen(){
    <div class="lab">Position: ${POSN[pos]}</div><div class="chips">${POSL.filter(x=>x!=='TW').map(x=>`<button class="chip${x===pos?' sel':''}" data-act="pp" data-v="${x}">${x}</button>`).join('')}</div>
    <p class="muted">Start mit 17 Jahren und Stärke 20 bei einem Verein aus Liga 10. Pässe, Balleroberungen, Torschüsse, Tore und Vorlagen bringen Erfahrungspunkte, die genau die passenden Werte verbessern.</p>
    <button class="main" data-act="go">Karriere starten</button><button class="ghost" data-act="back">Zurück</button>`,
-   {in_n:v=>{name=v;},pp:v=>{pos=v;r();},back:home,go:()=>{
+   {in_n:v=>{name=v;},pp:v=>{pos=v;r();},back:()=>{NEWSLOT=null;careerMenu();},go:()=>{
      const nmv=name.trim()||'Max Neuling';const Wd=genWorld(null);
      const a={spd:20,sho:20,pas:20,dri:20,tak:20,sta:20},B=PB[pos]||{};for(const k in B)if(a[k]!=null)a[k]=clamp(20+Math.round(B[k]/3),12,30);
      SV={mode:'player',world:Wd,player:{name:nmv,pos,age:17,trust:30,focus:null,a,xp:{},season:{sp:0,g:0,a:0,ns:0},total:{sp:0,g:0,a:0},hist:[],offer:null},news:[`Willkommen bei ${Wd.teams[Wd.uid].n}! Du startest als Talent auf der Position ${POSN[pos]}.`]};
@@ -1576,7 +1610,7 @@ function newClubScreen(){
    <div class="lab">Trikotmuster</div>${seg('cp',PATN,cpat)}
    <p class="muted">Start in Liga 10 mit 60.000 €, einem Stadion für 500 Zuschauer und einem Kader aus 23 Spielern (Stärke um 22). Verdiene Geld mit Tickets, Fanartikeln, Imbiss und Sponsoren, baue das Stadion aus und kaufe bessere Spieler.</p>
    <button class="main" data-act="go">Verein gründen</button><button class="ghost" data-act="back">Zurück</button>`,
-   {in_n:v=>{name=v;},kit:v=>{kit=+v;r();},seg_cp:v=>{cpat=+v;r();},back:home,go:()=>{
+   {in_n:v=>{name=v;},kit:v=>{kit=+v;r();},seg_cp:v=>{cpat=+v;r();},back:()=>{NEWSLOT=null;careerMenu();},go:()=>{
      const nmv=name.trim()||'SV Grünwiese';const Wd=genWorld({n:nmv,c:KITS[kit][1]});
      const c={name:nmv,money:60000,price:10,stage:0,build:null,shop:0,food:0,light:false,fans:420,squad:[],market:[],last:null,fin:{in:0,out:0},nextId:1};
      for(const pos of['TW','TW','TW','IV','IV','IV','IV','LV','LV','RV','RV','DM','DM','ZM','ZM','ZM','LM','RM','OM','LA','RA','ST','ST'])c.squad.push(genP(c,19,pos));c.formation='4-4-2';c.lineup={};c.acad=0;c.youth=genYouth(c,10);c.mood=60;c.train='tech';c.rec={};c.reviews=[];c.pat=cpat;
@@ -1793,7 +1827,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.1.0',NEWS=['Als App installierbar, auch offline spielbar','Updates kommen nur im Menü, nie während eines Spiels','Freistöße mit Bogen über die Mauer, faire Zweikämpfe, weichere Tastatur'];
+(()=>{const V='1.2.0',NEWS=['Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
