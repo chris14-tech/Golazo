@@ -1160,6 +1160,7 @@ const freeSlot=()=>{for(let i=1;i<=NSLOT;i++)if(!localStorage.getItem(SLOTK(i)))
 function slotOf(m){for(let i=1;i<=NSLOT;i++){try{const S=JSON.parse(localStorage.getItem(SLOTK(i))||'null');if(S&&S.mode===m)return i;}catch(_){}}return 0;}
 function load(m){try{const key=typeof m==='number'?SLOTK(m):(slotOf(m)?SLOTK(slotOf(m)):KEY[m]);const S=JSON.parse(localStorage.getItem(key)||'null');if(!S)return null;if(typeof m==='number')S.slot=m;
   if(S.world&&S.world.ctry==='en'&&S.world.v!==2&&S.world.md!=null){try{upgradeEN(S);localStorage.setItem(key,JSON.stringify(S));}catch(e_){}}
+  if(S.world&&S.world.v===2&&S.world.cups&&!S.world.cups.lp&&S.world.md<5){try{addLP(S.world);localStorage.setItem(key,JSON.stringify(S));}catch(e_){}}
   if(S.world&&!S.world.ctry){if(S.mode==='club'){toEngland(S.world);upgradeEN(S);(S.news=S.news||[]).unshift('Dein Verein spielt jetzt in England! Die bisherigen deutschen Gegner triffst du in den internationalen Cups.');try{localStorage.setItem(key,JSON.stringify(S));}catch(_){}}else S.world.ctry='de';}
   if(S.mode==='club'){const c=S.club;c.formation=c.formation||'4-4-2';c.lineup=c.lineup||{};c.squad.forEach(migP);(c.market||[]).forEach(migP);(c.youth||[]).forEach(migP);dedupNames(c);c.squad.forEach(p=>{if(p.cy==null)p.cy=2;});c.acad=c.acad||0;c.youth=c.youth||genYouth(c,ulg(S.world));c.mood=c.mood??60;c.train=c.train||'tech';c.rec=c.rec||{};c.reviews=c.reviews||[];if(!c.goal)c.goal=boardGoal(S.world);if(c.rival==null)c.rival=pickRival(S.world);c.pat=c.pat|0;}
   if(S.mode==='player'){const pl=S.player;if(pl.pos==='AB')pl.pos='IV';if(pl.pos==='MF')pl.pos='ZM';}
@@ -1272,7 +1273,7 @@ function nextBox(){
 }
 function simAbsent(){
   const ev=curEvent(),pl=SV.player,u=ev.u,o=ev.o,Wd=ev.W;TEAM=[mkT(u.n,u.c,0),mkT(o.n,o.c,1,u.c)];
-  let[a,b]=simMatch(u.r+(ev.home?1.5:0),o.r+(ev.home?0:1.5));
+  let[a,b]=simMatch(u.r+(ev.home?1.5:0),o.r+(ev.home||ev.neutral?0:1.5));
   if(ev.ko&&a===b){a+=pois(0.3);b+=pois(0.3);ev.et=true;if(a===b)ev.pens=rnd()<0.5?'u':'o';}
   SV.news=[];
   if(ev.kind==='league')playMatchday(Wd,a,b);else{const r=cupApply(ev,[a,b]);if(r.msg)SV.news.push(r.msg);}
@@ -1473,6 +1474,7 @@ function wcDone(res,st,sim){
 /* ================= Pokale ================= */
 const FPRE=['AC','Real','Sporting','Dynamo','Olympique','Racing','Atlético','Inter','Celtic','Lokomotiv','Partizan','Galaxia'];
 const FTOWN=['Valdoria','Montaro','Lusano','Krasnev','Belmara','Torvik','Castellano','Rivaport','Novigrad','Aldmoor','Sorrenza','Brevik','Ostrovan','Marvela','Kalinor','Duncastle','Portavel','Santaluz','Veltrona','Arkadia','Lindmark','Galdor','Esperanza','Mirovia','Tarrosa','Bellamonte','Kristall','Nordvik'];
+const LPP=[5e3,10e3,20e3,40e3,80e3,160e3,350e3];
 const POKALP=[2e3,5e3,10e3,20e3,40e3,80e3,150e3,300e3,600e3];
 const INTP={mc:{start:1.5e6,win:250e3,ko:[1e6,2e6,5e6]},kp:{start:5e5,win:80e3,ko:[3e5,6e5,1.5e6]}};
 const KORN=['Vorrunde','1. Runde','2. Runde','3. Runde','4. Runde','Achtelfinale','Viertelfinale','Halbfinale','Finale'],GRN=['Gruppe · 1. Spieltag','Gruppe · 2. Spieltag','Gruppe · 3. Spieltag','Viertelfinale','Halbfinale','Finale'];
@@ -1482,11 +1484,13 @@ function pairs(list,W){const a=shuffle(list.slice()),o=[];for(let i=0;i+1<a.leng
 function koCup(W,key,name,mds,teams){const s=teams.slice().sort((a,b)=>W.teams[a].lg-W.teams[b].lg||W.teams[b].r-W.teams[a].r);let P=1;while(P<s.length)P*=2;const nb=P-s.length,nr=Math.log2(P);if(mds.length!==nr){const ru=RU(W);mds=Array.from({length:nr},(_,i)=>Math.max(1,Math.round((i+0.8)*(ru-1)/nr)));}return{key,name,type:'ko',mds,rn:KORN.slice(-Math.log2(P)),ri:0,byes:s.slice(0,nb),ties:pairs(s.slice(nb),W),hist:[],winner:null};}
 function groupCup(W,key,name,mds,teams){const s=teams.slice().sort((a,b)=>W.teams[b].r-W.teams[a].r),pots=[0,1,2,3].map(i=>shuffle(s.slice(i*4,i*4+4))),groups=[0,1,2,3].map(g=>pots.map(p=>p[g])),gt={};for(const id of s)gt[id]=[0,0,0,0,0,0,0];return{key,name,type:'grp',mds,rn:GRN,ri:0,groups,gt,ties:[],hist:[],winner:null};}
 function simKO(W,h,a){const[gh,ga]=simMatch(W.teams[h].r+1.5,W.teams[a].r),r={h,a,gh,ga,w:gh>ga?h:gh<ga?a:null};if(r.w==null){r.gh+=pois(0.3);r.ga+=pois(0.27);if(r.gh===r.ga){r.pens=1;r.w=rnd()<0.5+(W.teams[h].r-W.teams[a].r)/200?h:a;}else{r.et=1;r.w=r.gh>r.ga?h:a;}}return r;}
+function addLP(W){if(!(W.ctry==='en'&&W.v===2)||!W.cups)return;const lpT=W.teams.map((t,i)=>t.lg>=1&&t.lg<=4?i:-1).filter(i=>i>=0),ru=RU(W),c=koCup(W,'lp','Ligapokal',Array.from({length:7},(_,i)=>Math.max(W.md+1,Math.round((i+0.6)*ru*0.68/7)+(i?0:0))),lpT);c.mds=c.mds.map((m,i)=>Math.max(m,W.md+1+i));c.rn=['1. Runde','2. Runde','3. Runde','4. Runde','Viertelfinale','Halbfinale','Finale'];W.cups.lp=c;}
 function setupCups(W,prev){
   const l1=prev?prev.l1:W.teams.map((t,i)=>t.lg===1?i:-1).filter(i=>i>=0).sort((a,b)=>W.teams[b].r-W.teams[a].r);
   const dom=W.teams.map((t,i)=>t.lg>=1?i:-1).filter(i=>i>=0),fr=shuffle(W.teams.map((t,i)=>t.lg===0?i:-1).filter(i=>i>=0));
   const pw=prev?prev.pw:null,mcQ=l1.slice(0,4),kpQ=l1.slice(4,6);kpQ.push(pw!=null&&!mcQ.includes(pw)&&!kpQ.includes(pw)?pw:l1[6]);
   const k_=RU(W)/18,gm=[1,4,7,9,13,15].map((m,i)=>Math.max(i+1,Math.round(m*k_)));W.cups={pokal:koCup(W,'pokal',cupName(W),[2,5,8,10,12,14,16],dom),mc:groupCup(W,'mc','Meister-Cup',gm.slice(),mcQ.concat(fr.slice(0,12))),kp:groupCup(W,'kp','Kontinental-Pokal',gm.slice(),kpQ.concat(fr.slice(12,25)))};
+  addLP(W);
   W.sc=null;
   if(prev){const a=l1[0];let b=pw;if(b==null||b===a)b=l1[1];W.sc={a,b,done:false};if(a!==W.uid&&b!==W.uid){const r=simKO(W,a,b);W.sc.res=r;W.sc.winner=r.w;W.sc.done=true;}}
 }
@@ -1509,11 +1513,11 @@ function playCupRound(c,W,ur){
 }
 const inCup=(c,id)=>c.winner==null&&(c.type==='grp'&&c.ri<3?c.groups.flat().includes(id):c.ties.flat().includes(id)||(c.type==='ko'&&c.ri===0&&c.byes.includes(id)));
 const userIn=(c,W)=>cupFixtures(c).some(f=>f[0]===W.uid||f[1]===W.uid);
-function autoCups(W){if(!W.cups)return;for(const k of['pokal','mc','kp','po']){const c=W.cups[k];if(!c)continue;let g=0;while(g++<12&&c.winner==null&&c.ri<c.mds.length&&c.mds[c.ri]<=W.md){if(userIn(c,W))break;playCupRound(c,W,null);}}}
+function autoCups(W){if(!W.cups)return;for(const k of['pokal','lp','mc','kp','po']){const c=W.cups[k];if(!c)continue;let g=0;while(g++<12&&c.winner==null&&c.ri<c.mds.length&&c.mds[c.ri]<=W.md){if(userIn(c,W))break;playCupRound(c,W,null);}}}
 function nextEvent(W){
   autoCups(W);
   if(W.sc&&!W.sc.done&&W.md===0)return{kind:'sc'};
-  if(W.cups)for(const k of['po','pokal','mc','kp']){const c=W.cups[k];if(!c)continue;if(c.winner==null&&c.ri<c.mds.length&&c.mds[c.ri]<=W.md&&userIn(c,W))return{kind:'cup',key:k};}
+  if(W.cups)for(const k of['po','pokal','lp','mc','kp']){const c=W.cups[k];if(!c)continue;if(c.winner==null&&c.ri<c.mds.length&&c.mds[c.ri]<=W.md&&userIn(c,W))return{kind:'cup',key:k};}
   return{kind:'league'};
 }
 function curEvent(){
@@ -1521,7 +1525,8 @@ function curEvent(){
   if(ev.kind==='league'){const nm=nextMatch(W);h=nm.home?W.uid:nm.opp;a=nm.home?nm.opp:W.uid;label=`${lgN(W,ulg(W))} · Spieltag ${W.md+1}/${RU(W)}`;}
   else if(ev.kind==='sc'){h=W.sc.a;a=W.sc.b;label='Supercup';ko=true;}
   else{const c=W.cups[ev.key],f=cupFixtures(c).find(x=>x[0]===W.uid||x[1]===W.uid);h=f[0];a=f[1];ko=f[2];label=`${c.name} · ${c.rn[c.ri]}`;}
-  const home=h===W.uid,opp=home?a:h;return{...ev,home,opp,ko,label,u:W.teams[W.uid],o:W.teams[opp],W};
+  let neutral=false;if(ev.kind==='cup'){const c=W.cups[ev.key];if(c&&c.rn[c.ri]==='Finale'){neutral=true;label+=' · Nationalstadion';}}
+  const home=h===W.uid&&!neutral,opp=h===W.uid?a:h;return{...ev,home,neutral,opp,ko,label,u:W.teams[W.uid],o:W.teams[opp],W};
 }
 function addTitle(n){const o=SV.mode==='player'?SV.player:SV.club;(o.titles=o.titles||[]).push({s:SV.world.season,n});chkAch('title',n);}
 function cupApply(ev,res){
@@ -1534,7 +1539,7 @@ function cupApply(ev,res){
     playCupRound(c,W,ur);
     if(c.type==='grp'&&ri<3){if(w===u)prize+=INTP[c.key].win;msg=`${c.name}: ${c.rn[ri]} gespielt.`+(ri===2?(inCup(c,u)?' Viertelfinale erreicht!':' Aus in der Gruppenphase.'):'');}
     else if(c.key==='po'){msg=w===u?(c.winner===u?'Playoff-Finale gewonnen – AUFSTIEG! 🎉':`Playoffs: weiter ins ${c.rn[c.ri]}!`):'Playoffs: ausgeschieden. Kein Aufstieg in dieser Saison.';}
-    else if(w===u){prize+=c.key==='po'?0:c.type==='ko'?POKALP[POKALP.length-c.rn.length+ri]:INTP[c.key].ko[ri-3];if(c.winner===u){msg=`${c.name} gewonnen! 🏆`;addTitle(c.name);}else msg=`${c.name}: weiter! Nächste Runde: ${c.rn[c.ri]}.`;}
+    else if(w===u){prize+=c.key==='po'?0:c.key==='lp'?LPP[ri]:c.type==='ko'?POKALP[POKALP.length-c.rn.length+ri]:INTP[c.key].ko[ri-3];if(c.winner===u){msg=`${c.name} gewonnen! 🏆`;addTitle(c.name);}else msg=`${c.name}: weiter! Nächste Runde: ${c.rn[c.ri]}.`;}
     else msg=`${c.name}: ausgeschieden (${c.rn[ri]}).`;
   }
   autoCups(W);return{prize,msg};
@@ -1544,11 +1549,11 @@ function cupsHTML(){
   let h=`<div class="box"><b>Titel</b>${(o.titles||[]).length?o.titles.map(t=>`<div>🏆 ${esc(t.n)} <span class="muted">· Saison ${t.s}</span></div>`).join(''):'<p class="muted" style="margin:4px 0 0">Noch keine Titel.</p>'}</div>`;
   if(W.sc){const r=W.sc.res;h+=`<div class="box"><b>Supercup</b><p style="margin:4px 0 0">${T(W.sc.a)} – ${T(W.sc.b)} ${r?`<b>${fr(r)}</b> · Sieger: ${T(r.w)}`:'· vor dem 1. Spieltag'}</p></div>`;}
   if(!W.cups)return h+'<p class="muted">Die Pokale starten mit der nächsten Saison.</p>';
-  for(const k of['pokal','mc','kp']){const c=W.cups[k],part=c.hist.some(x=>x.res.some(r=>r.h===u||r.a===u))||inCup(c,u);
+  for(const k of['po','pokal','lp','mc','kp']){const c=W.cups[k];if(!c)continue;const part=c.hist.some(x=>x.res.some(r=>r.h===u||r.a===u))||inCup(c,u);
     const st=c.winner!=null?`Sieger: <b>${T(c.winner)}</b>`:`Nächste Runde: ${c.rn[c.ri]} (vor Spieltag ${c.mds[c.ri]+1})`;
     const mine=c.hist.flatMap(x=>x.res.filter(r=>r.h===u||r.a===u).map(r=>`<div class="kv"><span>${x.rn}: ${T(r.h)} – ${T(r.a)}</span><span>${fr(r)}</span></div>`)).join('');
     let g='';if(c.type==='grp'&&part&&c.ri<=3){const grp=c.groups.find(x=>x.includes(u));if(grp)g=`<h3>Deine Gruppe</h3>`+gTable(c,grp).map((id,i)=>`<div class="tr${id===u?' me':''}${i<2?' up':''}"><span>${i+1}</span><span class="tn">${T(id)}</span><span>${c.gt[id][0]}</span><span>${c.gt[id][4]}:${c.gt[id][5]}</span><span><b>${c.gt[id][6]}</b></span></div>`).join('');}
-    const status=part?(inCup(c,u)?'Du bist dabei.':c.winner===u?'Gewonnen!':'Ausgeschieden.'):(c.type==='grp'?(k==='mc'?'Qualifikation: Platz 1–4 in Liga 1.':'Qualifikation: Platz 5–6 in Liga 1 oder Landespokalsieg.'):'Nicht dabei.');
+    const status=part?(inCup(c,u)?'Du bist dabei.':c.winner===u?'Gewonnen!':'Ausgeschieden.'):(c.type==='grp'?(k==='mc'?'Qualifikation: Platz 1–4 in Liga 1.':'Qualifikation: Platz 5–6 in Liga 1 oder Pokalsieg.'):k==='lp'?'Nur für Vereine der Ligen 1–4.':'Nicht dabei.');
     const dom=c.type==='grp'?c.groups.flat().filter(i=>W.teams[i].lg>0).map(T).join(', '):'';
     h+=`<div class="box"><b>${c.name}</b><p class="muted" style="margin:2px 0">${st} · ${status}</p>${dom?`<p class="muted" style="margin:2px 0">Teilnehmer aus deinem Land: ${dom}</p>`:''}${mine}${g}</div>`;}
   return h;
@@ -1717,7 +1722,8 @@ function clubAfter(res,home,info,ev){
   if(TVG(lg))rep.push(['Fernsehgeld',TVG(lg)]);
   if(c.naming&&home)rep.push(['Stadionname-Sponsor',Math.round(sponsor(lg)*0.4)]);
   if(c.loan&&c.loan.left>0){const rt=Math.min(c.loan.left,c.loan.rate);c.loan.left-=rt;rep.push(['Kredit-Rate',-rt]);if(c.loan.left<=0)c.loan=null;}}
-  else{const r=cupApply(ev,res);cupMsg=r.msg;if(r.prize)rep.push(['Prämie '+(ev.kind==='sc'?'Supercup':Wd.cups[ev.key].name),r.prize]);}
+  else{if(ev.neutral){const lgE=lg,att=[90000,85000,60000,45000,30000,15000,10000,8000,6000,5000][lgE-1],pr=[45,32,25,20,16,12,10,8,7,6][lgE-1];rep.push([`Finaleinnahmen Nationalstadion (${att.toLocaleString('de-DE')} Zuschauer, Anteil)`,Math.round(att*pr*0.25)]);}
+    const r=cupApply(ev,res);cupMsg=r.msg;if(r.prize)rep.push(['Prämie '+(ev.kind==='sc'?'Supercup':Wd.cups[ev.key].name),r.prize]);}
   let sum=0;for(const[,v]of rep){sum+=v;if(v>0)c.fin.in+=v;else c.fin.out-=v;}c.money+=sum;c.last={rep,sum,md:Wd.md+1,home,label:ev?ev.label:''};
   c.fans*=res[0]>res[1]?1.035:res[0]===res[1]?1.01:0.985;c.fans=Math.max(c.fans,fanFloor(lg)*0.5);
   const win=res[0]>res[1],dr=res[0]===res[1],capOn=c.cap!=null&&xi(c).some(p=>p.id===c.cap);c.mood=clamp((c.mood??60)+(win?5:dr?1:(capOn?-4:-6))*(derby?2:1),0,100);
@@ -1879,11 +1885,11 @@ function playCareer(){
   if(SV.mode==='player'){
     const pl=SV.player,f0=FOR_POS[pl.pos]||'4-4-2',f1=oppForm(ev.opp),ms=Math.max(0,FORMS[f0].indexOf(pl.pos)),a0=teamAttrs(u.r,f0);a0[ms]={...pl.a,gk:10};const n0=Array(11).fill('');n0[ms]=pl.name;const e0=Array(11).fill(Math.round(u.r));e0[ms]=ovr(pl);
     const benchStart=(pl.trust??50)<35;
-    startLive({mode:'player',ctx:{k:'car'},after:benchStart?()=>{const d=(u.r-o.r)/22*0.6;score=[pois(0.65*Math.exp(d)),pois(0.6*Math.exp(-d))];clock=MATCH/2;half=true;halfStart=MATCH/2;annEx[0]=1;kickoff(1-LIVE.kt);banner('Einwechslung zur 2. Halbzeit',false,'Trainer-Vertrauen noch gering – überzeuge ihn!');}:null,cap:CAPG(ev.home?u.lg:o.lg),fill:0.55+rnd()*0.4,t0:{n:u.n,c:u.c},t1:{n:o.n,c:o.c},f0,f1,a0,e0,a1:teamAttrs(o.r,f1),n0,meSlot:ms,r0:u.r,r1:o.r,bench0:genBench(u.r),bench1:genBench(o.r),
+    startLive({mode:'player',ctx:{k:'car'},...(ev.neutral?{cap:90000,fill:1}:{}),after:benchStart?()=>{const d=(u.r-o.r)/22*0.6;score=[pois(0.65*Math.exp(d)),pois(0.6*Math.exp(-d))];clock=MATCH/2;half=true;halfStart=MATCH/2;annEx[0]=1;kickoff(1-LIVE.kt);banner('Einwechslung zur 2. Halbzeit',false,'Trainer-Vertrauen noch gering – überzeuge ihn!');}:null,cap:CAPG(ev.home?u.lg:o.lg),fill:0.55+rnd()*0.4,t0:{n:u.n,c:u.c},t1:{n:o.n,c:o.c},f0,f1,a0,e0,a1:teamAttrs(o.r,f1),n0,meSlot:ms,r0:u.r,r1:o.r,bench0:genBench(u.r),bench1:genBench(o.r),
       done:(res,st)=>finishMatch(ev,res,st,false,LIVE)});
   }else{
     const c=SV.club,lu=lineup(c),x=lu.map(s_=>s_.p),f1=oppForm(ev.opp);
-    startLive({mode:'club',ctx:{k:'car'},pen:c.pen,fk:c.fk,no0:x.map(p=>p&&p.no||null),cap:ev.home?cap(c):CAPG(o.lg),fill:ev.home?Math.min(1,attendance(c)*(ev.kind==='league'?1:1.25)/cap(c)):0.5+rnd()*0.45,night:ev.home?(c.light&&rnd()<0.5):rnd()<0.35,t0:{n:u.n,c:u.c,p:c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1,a0:lu.map(s_=>{const a=attrsFrom(s_.r+clubBonus(c),s_.pos);if(c.train==='fit')a.sta=Math.min(99,a.sta+6);return a;}),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),ids0:x.map(p=>p?p.id:null),a1:teamAttrs(o.r,f1),r0:u.r,r1:o.r,bench1:genBench(o.r),
+    startLive({mode:'club',ctx:{k:'car'},pen:c.pen,fk:c.fk,no0:x.map(p=>p&&p.no||null),cap:ev.neutral?90000:ev.home?cap(c):CAPG(o.lg),fill:ev.neutral?1:ev.home?Math.min(1,attendance(c)*(ev.kind==='league'?1:1.25)/cap(c)):0.5+rnd()*0.45,night:ev.neutral?rnd()<0.5:ev.home?(c.light&&rnd()<0.5):rnd()<0.35,t0:{n:u.n,c:u.c,p:c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1,a0:lu.map(s_=>{const a=attrsFrom(s_.r+clubBonus(c),s_.pos);if(c.train==='fit')a.sta=Math.min(99,a.sta+6);return a;}),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),ids0:x.map(p=>p?p.id:null),a1:teamAttrs(o.r,f1),r0:u.r,r1:o.r,bench1:genBench(o.r),
       bench0:c.squad.filter(p=>!x.includes(p)&&!(p.inj>0||p.sus>0)).sort((a,b)=>b.r-a.r).slice(0,9).map(p=>({n:p.n,sid:p.id,pos:p.pos,r:p.r,alt:p.alt,a:attrsFrom(p.r,p.pos)})),
       done:(res,st)=>finishMatch(ev,res,st,false,LIVE)});
   }
@@ -1891,7 +1897,7 @@ function playCareer(){
 function simCareer(){
   const ev=curEvent(),u=ev.u,o=ev.o;
   TEAM=[mkT(u.n,u.c,0),mkT(o.n,o.c,1,u.c)];
-  let ra=u.r+(ev.home?1.5:0),rb=o.r+(ev.home?0:1.5);
+  let ra=u.r+(ev.home?1.5:0),rb=o.r+(ev.home||ev.neutral?0:1.5);
   if(SV.mode==='player'){
     const pl=SV.player;ra+=(ovr(pl)-u.r)/11;const s=fakeStats(pl);let[a,b]=simMatch(ra,rb);a=Math.max(a,s.g+s.a);
     finishMatch(ev,[a,b],{me:s},true,{meInj:rnd()<0.03,meYel:rnd()<0.12?1:0});
@@ -1912,7 +1918,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.4.0',NEWS=['England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.5.0',NEWS=['Ligapokal für die Ligen 1–4 (7 Runden, wie in England)','Endspiele und Playoff-Finale im ausverkauften Nationalstadion – ohne Heimvorteil','Finalisten bekommen einen Anteil der Finaleinnahmen','England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;document.querySelectorAll('.gzver').forEach(e=>e.textContent='Version '+V);if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
