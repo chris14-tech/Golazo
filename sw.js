@@ -1,11 +1,11 @@
 // Golazo Offline-Cache
 // Beim Start der App wird zuerst die neueste Version aus dem Netz geholt, ohne Netz die gespeicherte.
 // Ein laufendes Spiel wird nie neu geladen: Updates gibt es nur beim App-Start oder per Knopf im Menü.
-const C = 'golazo-v1';
+const C = 'golazo-v2';
 const F = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   // Versionsprüfung immer direkt aus dem Netz
   if (url.searchParams.has('check')) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(r => {
         if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); }
         return r;
