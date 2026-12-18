@@ -115,7 +115,8 @@ details{margin-top:12px}summary{font-weight:700;min-height:36px;display:flex;ali
 .tr>span:nth-child(n+3){text-align:right}
 .tr .tn{display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tr.me{background:#1b4a2a;border-radius:8px}
-/*po*/.sw-auto{font:700 12px system-ui;color:#fff;background:repeating-linear-gradient(45deg,#3a3a3a 0 6px,#555 6px 12px)!important}.patp{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.pp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 4px;min-width:58px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#fff}.pp.sel{border-color:var(--gold);background:rgba(255,210,63,.12)}.pp small{font-size:11px}.kitrow{display:flex;gap:12px;align-items:center;margin-top:6px}.kitrow>div{display:flex;flex-direction:column;align-items:center;font-size:12px}
+/*po*/.sw-auto{font:700 12px system-ui;color:#fff;background:repeating-linear-gradient(45deg,#3a3a3a 0 6px,#555 6px 12px)!important}.kitbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.kitb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:14px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#fff}.kitb b{font-size:14px}.kitb small{font-size:12px;opacity:.75}
+.patp{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.pp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 4px;min-width:58px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#fff}.pp.sel{border-color:var(--gold);background:rgba(255,210,63,.12)}.pp small{font-size:11px}.kitrow{display:flex;gap:12px;align-items:center;margin-top:6px}.kitrow>div{display:flex;flex-direction:column;align-items:center;font-size:12px}
 .lr{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:6px;align-items:center;font-size:13px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.07)}.lr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lr span:first-child{text-align:right}.lr b{text-align:center}.lr.me{background:rgba(255,210,63,.12);border-radius:8px}.tr.po{box-shadow:inset 3px 0 0 #ffd23f}.tr.up{box-shadow:inset 3px 0 #4cd964}.tr.dn{box-shadow:inset 3px 0 #ff3b30}
 .tr.hd{opacity:.6;font-size:12px}
 .pl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 2px;border-bottom:1px solid #1f5c33}.pl>div:first-child{flex:1 1 200px;min-width:0}
@@ -280,6 +281,13 @@ function shirtSVG(c,pat,w=38,c2x){const c2=c2x||autoC2(c),id='sp'+Math.random().
 const patPick=(act,sel,c,c2)=>`<div class="patp">${PATN.map((n,i)=>`<button class="pp${i===sel?' sel':''}" data-act="${act}" data-v="${i}" aria-label="Muster ${n}">${shirtSVG(c,i,38,c2)}<small>${n}</small></button>`).join('')}</div>`;
 const col2Pick=(act,selHex)=>`<div class="sw"><button class="swb sw-auto${!selHex?' sel':''}" data-act="${act}" data-v="" aria-label="Automatisch">Auto</button>${KITS.map(([n,c])=>`<button class="swb${c===selHex?' sel':''}" data-act="${act}" data-v="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>`;
 const colPick=(act,selHex)=>`<div class="sw">${KITS.map(([n,c])=>`<button class="swb${c===selHex?' sel':''}" data-act="${act}" data-v="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>`;
+const kitBtns=(h,a)=>`<div class="kitbtns"><button class="kitb" data-act="ekH">${shirtSVG(h.c,h.p|0,52,h.c2)}<b>Heimtrikot</b><small>${PATN[h.p|0]} · ändern</small></button><button class="kitb" data-act="ekA">${shirtSVG(a.c,a.p|0,52,a.c2)}<b>Auswärtstrikot</b><small>${PATN[a.p|0]} · ändern</small></button></div>`;
+function kitEditor(title,kit,save,back){const k={...kit};const r=()=>show(`<h2>${title}</h2>
+  <div style="display:flex;justify-content:center;margin:4px 0 8px">${shirtSVG(k.c,k.p|0,110,k.c2)}</div>
+  <div class="box"><div class="lab">Muster</div>${patPick('kp',k.p|0,k.c,k.c2)}
+  <div class="lab">Hauptfarbe</div>${colPick('kc',k.c)}
+  ${k.p?`<div class="lab">Zweitfarbe (für das Muster)</div>${col2Pick('k2',k.c2)}`:''}</div>
+  <button class="main" data-act="ok">Fertig</button>`,{kp:v=>{k.p=+v;save(k);r();},kc:v=>{k.c=v;save(k);r();},k2:v=>{k.c2=v||null;save(k);r();},ok:()=>back()});r();}
 function mkT(n,c,i,other,pat,c2x){
   const gk=i===0?(cdist(c,'#ff8fd8')<130?'#1fd1a5':'#ff8fd8'):(lum(c)<0.25||cdist(other||'#000000','#262626')<60?'#9a9a9a':'#262626');
   return{name:n,short:short(n),col:c,dark:lum(c)>0.8?'#6d6d6d':shade(c,0.45),gk,pat:pat|0,col2:c2x||autoC2(c)};
@@ -989,9 +997,9 @@ const dirText=(f=flip)=>landscape?(f?'nach links':'nach rechts'):(f?'nach unten'
 const dirArrow=(f=flip)=>landscape?(f?'⬅️':'➡️'):(f?'⬇️':'⬆️');
 function startLive(o){
   MODE=o.mode;flip=rnd()<0.5;LIVE=o;MATCH=DURS[cfg.dur]*60;
-  let c0=o.t0.c;if(o.t0.c2){if(o.away)c0=o.t0.c2;if(cdist(c0,o.t1.c)<130){const alt=c0===o.t0.c?o.t0.c2:o.t0.c;if(cdist(alt,o.t1.c)>=130)c0=alt;}}LIVE_KIT=c0===o.t0.c?'Heimtrikot':'Auswärtstrikot';const s0=c0===o.t0.c?o.t0.s:o.t0.s2;
+  let c0=o.t0.c;if(o.t0.c2){if(o.away)c0=o.t0.c2;if(cdist(c0,o.t1.c)<130){const alt=c0===o.t0.c?o.t0.c2:o.t0.c;if(cdist(alt,o.t1.c)>=130)c0=alt;}}LIVE_KIT=c0===o.t0.c?'Heimtrikot':'Auswärtstrikot';const s0=c0===o.t0.c?o.t0.s:o.t0.s2,p0=c0===o.t0.c?o.t0.p:(o.t0.pA??o.t0.p);
   let c1=o.t1.c;if(cdist(c1,c0)<130)c1=(o.t1.a&&cdist(o.t1.a,c0)>=130)?o.t1.a:KITS.map(k=>k[1]).sort((a,b)=>cdist(b,c0)-cdist(a,c0))[0];
-  TEAM=[mkT(o.t0.n,c0,0,null,o.t0.p,s0),mkT(o.t1.n,c1,1,c0,o.t1.p??(o.t1.n.length%5))];if(TEAM[1].short===TEAM[0].short)TEAM[1].short=(o.t1.n.replace(/[^A-Za-zÄÖÜäöüß]/g,'').toUpperCase().slice(-3))||'GEG';hudNames();
+  TEAM=[mkT(o.t0.n,c0,0,null,p0,s0),mkT(o.t1.n,c1,1,c0,o.t1.p??(o.t1.n.length%5))];if(TEAM[1].short===TEAM[0].short)TEAM[1].short=(o.t1.n.replace(/[^A-Za-zÄÖÜäöüß]/g,'').toUpperCase().slice(-3))||'GEG';hudNames();
   const wr=rnd();TT=[userTac(),{...(STYLES[o.s1]||STYLES[Object.keys(STYLES)[(o.t1.n.length*7)%5]]),dm:0}];TT[0].m=clamp(TT[0].m+(FMENT[o.f0]||0),-1,1);TT[1].m=clamp(TT[1].m+(FMENT[o.f1]||0),-1,1);TT[0].fm=FMENT[o.f0]||0;Object.assign(o,{inj:[],red:[],yel:[],meYel:0,meInj:false,meRed:false,meOff:false,kt:rnd()<0.5?0:1,wind:(rnd()*2-1)*30,weather:o.weather||(cfg.wx?'sun':wr<0.6?'sun':wr<0.88?'rain':'snow'),night:o.night??rnd()<0.35,cap:o.cap??20000,fill:o.fill??0.72});PC=null;WP.length=0;
   setupMatch(o);kickoff(o.kt);lastMode='';state='play';ov.classList.add('hide');whistle(1);if(!o.after)banner('Münzwurf: '+TEAM[o.kt].short+' hat Anstoß',false,TEAM[0].short+' spielt '+dirText()+' · '+{sun:'☀️ sonnig',rain:'🌧️ Regen: Ball rollt schneller',snow:'❄️ Schnee: Ball bremst, Spieler langsamer'}[o.weather]+(o.night?' · 🌙 Flutlicht':''));
   if(o.after)o.after();
@@ -1105,25 +1113,20 @@ function friendlyMenu(){
   show(`<h2>Freundschaftsspiel</h2>
   <div class="cols"><div class="box"><b>👕 Dein Team</b>
    <label class="lab" for="tn">Name</label><input type="text" id="tn" data-in="name" maxlength="18" value="${esc(cfg.name)}" autocomplete="off">
-   <div class="kitrow"><div>${shirtSVG(KITS[cfg.kit][1],cfg.pat,46,cfg.kit2)}Heim</div><div>${shirtSVG(cfg.kitA||awayDef(KITS[cfg.kit][1]),cfg.pat,46,cfg.kitA2)}Auswärts</div></div>
-   <div class="lab">Trikotmuster</div>${patPick('patx',cfg.pat,KITS[cfg.kit][1],cfg.kit2)}
-   <div class="lab">Heimtrikot</div><div class="sw">${KITS.map(([n,c],i)=>`<button class="swb${i===cfg.kit?' sel':''}" data-act="kit" data-v="${i}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
-   ${cfg.pat?`<div class="lab">Heim · Zweitfarbe (Muster)</div>${col2Pick('kit2',cfg.kit2)}`:''}
-   <div class="lab">Auswärtstrikot</div>${colPick('kitA',cfg.kitA||awayDef(KITS[cfg.kit][1]))}
-   ${cfg.pat?`<div class="lab">Auswärts · Zweitfarbe (Muster)</div>${col2Pick('kitA2',cfg.kitA2)}`:''}
+   <div class="lab">Trikots</div>${kitBtns({c:KITS[cfg.kit][1],c2:cfg.kit2,p:cfg.pat},{c:cfg.kitA||awayDef(KITS[cfg.kit][1]),c2:cfg.kitA2,p:cfg.patA??cfg.pat})}
    <div class="lab">Formation</div>${formSel(FORMS[cfg.form]?cfg.form:"4-4-2","fm")}
   </div><div class="box"><b>⚽ Das Spiel</b>
    <div class="lab">Gegner</div><div class="chips">${OPPS.map((o,i)=>`<button class="chip${i===cfg.opp?' sel':''}" data-act="opp" data-v="${i}"><i style="background:${o.c}"></i>${esc(o.n)}</button>`).join('')}</div>
    ${quickSet()}
   </div></div>
   <div style="position:sticky;bottom:-16px;margin:0 -16px -16px;padding:10px 16px 16px;background:linear-gradient(transparent,#0f2e1a 30%);display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="ghost" data-act="back" style="margin:0">Zurück</button><button class="main" data-act="go" style="margin:0">Anpfiff</button></div>`,{
-    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},kitA:v=>{cfg.kitA=v;saveCfg();r();},kit2:v=>{cfg.kit2=v||null;saveCfg();r();},kitA2:v=>{cfg.kitA2=v||null;saveCfg();r();},patx:v=>{cfg.pat=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},...quickActs(r),
+    in_name:v=>{cfg.name=v;saveCfg();},kit:v=>{cfg.kit=+v;saveCfg();r();},ekH:()=>kitEditor('Heimtrikot',{c:KITS[cfg.kit][1],c2:cfg.kit2,p:cfg.pat},k=>{const ix=KITS.findIndex(x=>x[1]===k.c);if(ix>=0)cfg.kit=ix;cfg.kit2=k.c2;cfg.pat=k.p;saveCfg();},r),ekA:()=>kitEditor('Auswärtstrikot',{c:cfg.kitA||awayDef(KITS[cfg.kit][1]),c2:cfg.kitA2,p:cfg.patA??cfg.pat},k=>{cfg.kitA=k.c;cfg.kitA2=k.c2;cfg.patA=k.p;saveCfg();},r),kitA:v=>{cfg.kitA=v;saveCfg();r();},kit2:v=>{cfg.kit2=v||null;saveCfg();r();},kitA2:v=>{cfg.kitA2=v||null;saveCfg();r();},patx:v=>{cfg.pat=+v;saveCfg();r();},opp:v=>{cfg.opp=+v;saveCfg();r();},seg_diff:v=>{cfg.diff=+v;saveCfg();r();},seg_dyn:v=>{cfg.dyn=v==='1';saveCfg();r();},seg_pat:v=>{cfg.pat=+v;saveCfg();r();},in_fm:v=>{cfg.form=v;saveCfg();r();},...quickActs(r),
     back:home,go:()=>cfg.tut?playFriendly():tutorial(playFriendly)
   });
 }
 function playFriendly(){
   const o=OPPS[cfg.opp],r1=clamp(DIFFR[cfg.diff]+(cfg.dyn?cfg.dadj:0),30,99),f0=FORMS[cfg.form]?cfg.form:'4-4-2',f1=FNAMES[rnd()*FNAMES.length|0];
-  startLive({mode:'friendly',ctx:{k:'fr'},t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat},t1:{n:o.n,c:o.c,a:o.a},f0,f1,a0:teamAttrs(60,f0),a1:teamAttrs(r1,f1),r0:60,r1,bench0:genBench(60),bench1:genBench(r1),
+  startLive({mode:'friendly',ctx:{k:'fr'},t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat,pA:cfg.patA??cfg.pat},t1:{n:o.n,c:o.c,a:o.a},f0,f1,a0:teamAttrs(60,f0),a1:teamAttrs(r1,f1),r0:60,r1,bench0:genBench(60),bench1:genBench(r1),
     done:(res,st)=>{if(cfg.dyn){cfg.dadj=clamp(cfg.dadj+(res[0]>res[1]?3:res[0]<res[1]?-3:0),-15,15);saveCfg();}reportScreen(res,st,cfg.dyn?`<p class="note">Dynamische Schwierigkeit: Gegnerstärke jetzt ${clamp(DIFFR[cfg.diff]+cfg.dadj,30,99)}</p>`:'',{again:playFriendly});}});
 }
 function pauseScreen(){
@@ -1436,7 +1439,7 @@ function modesMenu(){
 }
 function playHalle(){
   const o=OPPS[cfg.opp],r1=clamp(DIFFR[cfg.diff],30,99);
-  startLive({mode:'friendly',ctx:{k:'halle'},indoor:true,t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat},t1:{n:o.n,c:o.c,a:o.a},f0:'Halle',f1:'Halle',a0:teamAttrs(60,'Halle'),a1:teamAttrs(r1,'Halle'),r0:60,r1,bench0:genBench(60).slice(0,4),bench1:genBench(r1).slice(0,4),fill:0.9,cap:3000,weather:'sun',
+  startLive({mode:'friendly',ctx:{k:'halle'},indoor:true,t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat,pA:cfg.patA??cfg.pat},t1:{n:o.n,c:o.c,a:o.a},f0:'Halle',f1:'Halle',a0:teamAttrs(60,'Halle'),a1:teamAttrs(r1,'Halle'),r0:60,r1,bench0:genBench(60).slice(0,4),bench1:genBench(r1).slice(0,4),fill:0.9,cap:3000,weather:'sun',
     done:(res,st)=>reportScreen(res,st,'',{again:playHalle})});
 }
 /* --- Elfmeter-Duell 2 Spieler --- */
@@ -1504,7 +1507,7 @@ function chMenu(){
 }
 function startChallenge(id){
   const ch=CH.find(c=>c.id===id);if(!ch)return;
-  startLive({mode:'friendly',ctx:{k:'ch',id},t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat},t1:{n:'Herausforderer FC',c:'#262626',a:'#f4c430'},f0:FORMS[cfg.form]?cfg.form:'4-4-2',f1:'4-2-3-1',a0:teamAttrs(65),a1:teamAttrs(ch.r1,'4-2-3-1'),r0:65,r1:ch.r1,bench0:genBench(65),bench1:genBench(ch.r1),weather:ch.wx,
+  startLive({mode:'friendly',ctx:{k:'ch',id},t0:{n:cfg.name.trim()||'Mein Team',c:KITS[cfg.kit][1],c2:cfg.kitA||awayDef(KITS[cfg.kit][1]),s:cfg.kit2||null,s2:cfg.kitA2||null,p:cfg.pat,pA:cfg.patA??cfg.pat},t1:{n:'Herausforderer FC',c:'#262626',a:'#f4c430'},f0:FORMS[cfg.form]?cfg.form:'4-4-2',f1:'4-2-3-1',a0:teamAttrs(65),a1:teamAttrs(ch.r1,'4-2-3-1'),r0:65,r1:ch.r1,bench0:genBench(65),bench1:genBench(ch.r1),weather:ch.wx,
     after:()=>{if(ch.start){score=ch.start.s.slice();clock=MATCH*ch.start.t;half=true;halfStart=MATCH/2;annEx[0]=1;}if(ch.red){const p=players.find(q=>q.team===0&&q.role==='m'&&q!==human);if(p)sendOff(p);}banner(ch.t,false,ch.d);},
     done:(res,st)=>chDone(id,res,st)});
 }
@@ -1772,22 +1775,17 @@ const attendance=c=>Math.round(Math.min(cap(c),c.fans*clamp(Math.pow(10/c.price,
 const sponsor=lg=>Math.round(500*Math.pow(11-lg,1.8));
 const fanFloor=lg=>200*Math.pow(11-lg,2.2);
 function newClubScreen(){
-  let name='',kit=0,cpat=0,ctry='de',kitA=null,kit2=null,kitA2=null;
+  let name='',kit=0,cpat=0,ctry='de',kitA=null,kit2=null,kitA2=null,cpatA=null;
   const r=()=>show(`<h2>Neue Vereinskarriere</h2>
    <label class="lab" for="cn">Vereinsname</label><input type="text" id="cn" data-in="n" maxlength="22" value="${esc(name)}" placeholder="z. B. ${esc(DEFNAME[ctry])}" autocomplete="off">
    <div class="lab">Land</div><div class="chips">${CTK.map(k=>`<button class="chip${k===ctry?' sel':''}" data-act="ct" data-v="${k}">${flagSVG(k)} ${CT[k].n}</button>`).join('')}</div>
-   <div class="kitrow"><div>${shirtSVG(KITS[kit][1],cpat,46,kit2)}Heim</div><div>${shirtSVG(kitA||awayDef(KITS[kit][1]),cpat,46,kitA2)}Auswärts</div></div>
-   <div class="lab">Trikotmuster</div>${patPick('cpp',cpat,KITS[kit][1],kit2)}
-   <div class="lab">Heimtrikot (Vereinsfarbe)</div><div class="sw">${KITS.map(([n,c],i)=>`<button class="swb${i===kit?' sel':''}" data-act="kit" data-v="${i}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
-   ${cpat?`<div class="lab">Heim · Zweitfarbe (Muster)</div>${col2Pick('kit2',kit2)}`:''}
-   <div class="lab">Auswärtstrikot</div>${colPick('kitA',kitA||awayDef(KITS[kit][1]))}
-   ${cpat?`<div class="lab">Auswärts · Zweitfarbe (Muster)</div>${col2Pick('kitA2',kitA2)}`:''}
+   <div class="lab">Trikots</div>${kitBtns({c:KITS[kit][1],c2:kit2,p:cpat},{c:kitA||awayDef(KITS[kit][1]),c2:kitA2,p:cpatA??cpat})}
    <p class="muted">Start in ${CT[ctry].n}, ${CT[ctry].leagues[9]} (10. Liga), mit ${ctry==='en'?'£60.000':'60.000 €'}, einem Stadion für 500 Zuschauer und einem Kader aus 23 Spielern (Stärke um 22). Verdiene Geld mit Tickets, Fanartikeln, Imbiss und Sponsoren, baue das Stadion aus und kaufe bessere Spieler.</p>
    <button class="main" data-act="go">Verein gründen</button><button class="ghost" data-act="back">Zurück</button>`,
-   {in_n:v=>{name=v;},kit:v=>{kit=+v;r();},kitA:v=>{kitA=v;r();},kit2:v=>{kit2=v||null;r();},kitA2:v=>{kitA2=v||null;r();},cpp:v=>{cpat=+v;r();},seg_cp:v=>{cpat=+v;r();},ct:v=>{ctry=v;r();},back:()=>{NEWSLOT=null;careerMenu();},go:()=>{
+   {in_n:v=>{name=v;},kit:v=>{kit=+v;r();},ekH:()=>kitEditor('Heimtrikot',{c:KITS[kit][1],c2:kit2,p:cpat},k=>{const ix=KITS.findIndex(x=>x[1]===k.c);if(ix>=0)kit=ix;kit2=k.c2;cpat=k.p;},r),ekA:()=>kitEditor('Auswärtstrikot',{c:kitA||awayDef(KITS[kit][1]),c2:kitA2,p:cpatA??cpat},k=>{kitA=k.c;kitA2=k.c2;cpatA=k.p;},r),kitA:v=>{kitA=v;r();},kit2:v=>{kit2=v||null;r();},kitA2:v=>{kitA2=v||null;r();},cpp:v=>{cpat=+v;r();},seg_cp:v=>{cpat=+v;r();},ct:v=>{ctry=v;r();},back:()=>{NEWSLOT=null;careerMenu();},go:()=>{
      const nmv=name.trim()||DEFNAME[ctry];GENCTRY=ctry;const Wd=genWorld({n:nmv,c:KITS[kit][1]},ctry);
      const c={name:nmv,money:60000,price:10,stage:0,build:null,shop:0,food:0,light:false,fans:420,squad:[],market:[],last:null,fin:{in:0,out:0},nextId:1};
-     for(const pos of['TW','TW','TW','IV','IV','IV','IV','LV','LV','RV','RV','DM','DM','ZM','ZM','ZM','LM','RM','OM','LA','RA','ST','ST'])c.squad.push(genP(c,19,pos));c.formation='4-4-2';c.lineup={};c.kitA=kitA||awayDef(KITS[kit][1]);c.kit2=kit2;c.kitA2=kitA2;c.acad=0;c.youth=genYouth(c,10);c.mood=60;c.train='tech';c.rec={};c.reviews=[];c.pat=cpat;
+     for(const pos of['TW','TW','TW','IV','IV','IV','IV','LV','LV','RV','RV','DM','DM','ZM','ZM','ZM','LM','RM','OM','LA','RA','ST','ST'])c.squad.push(genP(c,19,pos));c.formation='4-4-2';c.lineup={};c.kitA=kitA||awayDef(KITS[kit][1]);c.kit2=kit2;c.kitA2=kitA2;c.patA=cpatA??cpat;c.acad=0;c.youth=genYouth(c,10);c.mood=60;c.train='tech';c.rec={};c.reviews=[];c.pat=cpat;
      c.market=genMarket(c,LB(10),10);Wd.teams[Wd.uid].r=Math.round(squadR(c));c.goal=boardGoal(Wd);c.rival=pickRival(Wd);
      GENCTRY=null;SV={mode:'club',world:Wd,club:c,news:[`${nmv} ist gegründet! Ziel: Aufstieg aus Liga 10.`]};store();hub('a');}});
   r();
@@ -1857,7 +1855,7 @@ function contractScreen(id){
 }
 function playTest(){
   const c=SV.club,Wd=SV.world,u=Wd.teams[Wd.uid],ids=Wd.teams.map((t,i)=>i).filter(i=>i!==Wd.uid&&Wd.teams[i].lg>0),opp=ids[rnd()*ids.length|0],o=Wd.teams[opp],lu=lineup(c),x=lu.map(s_=>s_.p);
-  startLive({mode:'club',ctx:null,t0:{n:u.n,c:u.c,c2:c.kitA||awayDef(u.c),s:c.kit2||null,s2:c.kitA2||null,p:c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1:oppForm(opp),a0:lu.map(s_=>({...attrsFrom(s_.r,s_.pos),ft:s_.p&&s_.p.ft,wf:s_.p&&s_.p.wf})),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),a1:teamAttrs(o.r,oppForm(opp)),r0:u.r,r1:o.r,bench0:c.squad.filter(p=>!x.includes(p)).slice(0,9).map(p=>({n:p.n,pos:p.pos,r:p.r,alt:p.alt,a:attrsFrom(p.r,p.pos)})),bench1:genBench(o.r),cap:cap(c),fill:0.3,
+  startLive({mode:'club',ctx:null,t0:{n:u.n,c:u.c,c2:c.kitA||awayDef(u.c),s:c.kit2||null,s2:c.kitA2||null,p:c.pat,pA:c.patA??c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1:oppForm(opp),a0:lu.map(s_=>({...attrsFrom(s_.r,s_.pos),ft:s_.p&&s_.p.ft,wf:s_.p&&s_.p.wf})),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),a1:teamAttrs(o.r,oppForm(opp)),r0:u.r,r1:o.r,bench0:c.squad.filter(p=>!x.includes(p)).slice(0,9).map(p=>({n:p.n,pos:p.pos,r:p.r,alt:p.alt,a:attrsFrom(p.r,p.pos)})),bench1:genBench(o.r),cap:cap(c),fill:0.3,
     done:(res,st)=>reportScreen(res,st,'<p class="sub">Testspiel – ohne Folgen</p>',{next:()=>hub('a')})});
 }
 /* ================= Karriere-Hub ================= */
@@ -1917,11 +1915,11 @@ function hub(tab){
     }else if(tab==='v'){
       const opts=sel=>`<option value="">–</option>`+c.squad.slice().sort((a,b)=>b.r-a.r).map(p=>`<option value="${p.id}" ${sel===p.id?'selected':''}>${esc(p.n)} (${p.pos} ${Math.round(p.r)})</option>`).join('');
       const hc=Wd.teams[Wd.uid].c,ac=c.kitA||awayDef(hc);
-      body=`<div class="box"><b>Trikots</b><div class="kitrow"><div>${shirtSVG(hc,c.pat|0,46,c.kit2)}Heim</div><div>${shirtSVG(ac,c.pat|0,46,c.kitA2)}Auswärts</div></div><div class="lab">Trikotmuster</div>${patPick('vkP',c.pat|0,hc,c.kit2)}<div class="lab">Heimtrikot</div>${colPick('vkH',hc)}${c.pat?`<div class="lab">Heim · Zweitfarbe (Muster)</div>${col2Pick('vk2',c.kit2)}`:''}<div class="lab">Auswärtstrikot</div>${colPick('vkA',ac)}${c.pat?`<div class="lab">Auswärts · Zweitfarbe (Muster)</div>${col2Pick('vkA2',c.kitA2)}`:''}<p class="muted" style="margin:6px 0 0">Auswärts wird automatisch das Auswärtstrikot getragen – und immer das, das sich besser vom Gegner abhebt.</p></div>
+      body=`<div class="box"><b>Trikots</b>${kitBtns({c:hc,c2:c.kit2,p:c.pat|0},{c:ac,c2:c.kitA2,p:c.patA??(c.pat|0)})}<p class="muted" style="margin:6px 0 0">Auswärts wird automatisch das Auswärtstrikot getragen – und immer das, das sich besser vom Gegner abhebt.</p></div>
       <div class="box"><b>Rollen</b><div class="lu"><b>©</b><select data-in="rc" aria-label="Kapitän">${opts(c.cap)}</select><span class="muted">Kapitän</span></div><div class="lu"><b>11m</b><select data-in="rp" aria-label="Elfmeterschütze">${opts(c.pen)}</select><span class="muted">Elfmeter</span></div><div class="lu"><b>FS</b><select data-in="rf" aria-label="Freistoßschütze">${opts(c.fk)}</select><span class="muted">Freistoß</span></div><p class="muted" style="margin:6px 0 0">Mit Kapitän auf dem Platz sinkt die Stimmung nach Niederlagen weniger.</p></div>
       <div class="box"><b>Rekorde</b><div class="kv" style="margin-top:6px"><span>Höchster Sieg</span><span>${c.rec&&c.rec.big?esc(c.rec.big.t):'–'}</span><span>Längste Siegesserie</span><span>${(c.rec||{}).streak||0}</span><span>Zuschauerrekord</span><span>${((c.rec||{}).att||0).toLocaleString('de-DE')}</span><span>Meiste Punkte</span><span>${(c.rec||{}).pts||0}</span></div></div>
       <div class="box"><b>Saisonrückblick</b>${(c.reviews||[]).length?c.reviews.map(r=>`<div class="pl"><div><b>Saison ${r.s} · ${lgN(SV.world,r.lg)} · Platz ${r.pos}</b><small>${r.pts} Punkte (${r.w}-${r.d}-${r.l}), Tore ${r.gf}:${r.ga} · Ziel „${esc(r.goal)}“ ${r.ok?'✅':'❌'}${r.titles.length?' · 🏆 '+r.titles.map(esc).join(', '):''}</small></div><div></div></div>`).join(''):'<p class="muted">Noch keine Saison abgeschlossen.</p>'}</div>`;
-      acts.vkH=v=>{Wd.teams[Wd.uid].c=v;store();hub('v');};acts.vkA=v=>{c.kitA=v;store();hub('v');};acts.vkP=v=>{c.pat=+v;store();hub('v');};acts.vk2=v=>{c.kit2=v||null;store();hub('v');};acts.vkA2=v=>{c.kitA2=v||null;store();hub('v');};
+      acts.ekH=()=>kitEditor('Heimtrikot',{c:hc,c2:c.kit2,p:c.pat|0},k=>{Wd.teams[Wd.uid].c=k.c;c.kit2=k.c2;c.pat=k.p;store();},()=>hub('v'));acts.ekA=()=>kitEditor('Auswärtstrikot',{c:ac,c2:c.kitA2,p:c.patA??(c.pat|0)},k=>{c.kitA=k.c;c.kitA2=k.c2;c.patA=k.p;store();},()=>hub('v'));acts.vkH=v=>{Wd.teams[Wd.uid].c=v;store();hub('v');};acts.vkA=v=>{c.kitA=v;store();hub('v');};acts.vkP=v=>{c.pat=+v;store();hub('v');};acts.vk2=v=>{c.kit2=v||null;store();hub('v');};acts.vkA2=v=>{c.kitA2=v||null;store();hub('v');};
       acts.in_rc=v=>{c.cap=v?+v:null;store();};acts.in_rp=v=>{c.pen=v?+v:null;store();};acts.in_rf=v=>{c.fk=v?+v:null;store();};
     }else if(tab==='j'){
       body=`<div class="box"><b>${ACADN[c.acad||0]}</b><p class="muted" style="margin:2px 0">Jedes Jahr kommen 3 neue Talente (16–17 Jahre). Je besser die Akademie (Ausbau im Tab Stadion), desto stärker und talentierter. Potenzial ★ zeigt, wie gut ein Spieler werden kann. Talente, die du nicht hochziehst, gehen zum Saisonende.</p>
@@ -1976,7 +1974,7 @@ function playCareer(){
       done:(res,st)=>finishMatch(ev,res,st,false,LIVE)});
   }else{
     const c=SV.club,lu=lineup(c),x=lu.map(s_=>s_.p),f1=oppForm(ev.opp);
-    startLive({mode:'club',ctx:{k:'car'},pen:c.pen,fk:c.fk,no0:x.map(p=>p&&p.no||null),cap:ev.neutral?90000:ev.home?cap(c):CAPG(o.lg),fill:ev.neutral?1:ev.home?Math.min(1,attendance(c)*(ev.kind==='league'?1:1.25)/cap(c)):0.5+rnd()*0.45,night:ev.neutral?rnd()<0.5:ev.home?(c.light&&rnd()<0.5):rnd()<0.35,away:!ev.home&&!ev.neutral,t0:{n:u.n,c:u.c,c2:c.kitA||awayDef(u.c),s:c.kit2||null,s2:c.kitA2||null,p:c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1,a0:lu.map(s_=>{const a=attrsFrom(s_.r+clubBonus(c),s_.pos);if(c.train==='fit')a.sta=Math.min(99,a.sta+6);return a;}),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),ids0:x.map(p=>p?p.id:null),a1:teamAttrs(o.r,f1),r0:u.r,r1:o.r,bench1:genBench(o.r),
+    startLive({mode:'club',ctx:{k:'car'},pen:c.pen,fk:c.fk,no0:x.map(p=>p&&p.no||null),cap:ev.neutral?90000:ev.home?cap(c):CAPG(o.lg),fill:ev.neutral?1:ev.home?Math.min(1,attendance(c)*(ev.kind==='league'?1:1.25)/cap(c)):0.5+rnd()*0.45,night:ev.neutral?rnd()<0.5:ev.home?(c.light&&rnd()<0.5):rnd()<0.35,away:!ev.home&&!ev.neutral,t0:{n:u.n,c:u.c,c2:c.kitA||awayDef(u.c),s:c.kit2||null,s2:c.kitA2||null,p:c.pat,pA:c.patA??c.pat},t1:{n:o.n,c:o.c},f0:c.formation,f1,a0:lu.map(s_=>{const a=attrsFrom(s_.r+clubBonus(c),s_.pos);if(c.train==='fit')a.sta=Math.min(99,a.sta+6);return a;}),e0:lu.map(s_=>Math.round(s_.r)),n0:x.map(p=>p?p.n:gname()),ids0:x.map(p=>p?p.id:null),a1:teamAttrs(o.r,f1),r0:u.r,r1:o.r,bench1:genBench(o.r),
       bench0:c.squad.filter(p=>!x.includes(p)&&!(p.inj>0||p.sus>0)).sort((a,b)=>b.r-a.r).slice(0,9).map(p=>({n:p.n,sid:p.id,pos:p.pos,r:p.r,alt:p.alt,a:attrsFrom(p.r,p.pos)})),
       done:(res,st)=>finishMatch(ev,res,st,false,LIVE)});
   }
@@ -2005,7 +2003,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.6.1',NEWS=['Zweitfarbe für Trikotmuster wählbar, z. B. Rot-Gelb gestreift','Länderflaggen werden auf allen Geräten richtig angezeigt','Neue Länder: Deutschland (Standard), England, Spanien, Italien, Frankreich, Niederlande – mit echten Ligagrößen','Heim- und Auswärtstrikot wählbar, Muster mit Vorschau','Deutschland mit Relegation wie im echten Fußball','Ligapokal für die Ligen 1–4 (7 Runden, wie in England)','Endspiele und Playoff-Finale im ausverkauften Nationalstadion – ohne Heimvorteil','Finalisten bekommen einen Anteil der Finaleinnahmen','England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.6.2',NEWS=['Heim- und Auswärtstrikot als eigene Knöpfe: Muster, Haupt- und Zweitfarbe getrennt wählen','Zweitfarbe für Trikotmuster wählbar, z. B. Rot-Gelb gestreift','Länderflaggen werden auf allen Geräten richtig angezeigt','Neue Länder: Deutschland (Standard), England, Spanien, Italien, Frankreich, Niederlande – mit echten Ligagrößen','Heim- und Auswärtstrikot wählbar, Muster mit Vorschau','Deutschland mit Relegation wie im echten Fußball','Ligapokal für die Ligen 1–4 (7 Runden, wie in England)','Endspiele und Playoff-Finale im ausverkauften Nationalstadion – ohne Heimvorteil','Finalisten bekommen einen Anteil der Finaleinnahmen','England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;document.querySelectorAll('.gzver').forEach(e=>e.textContent='Version '+V);if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
