@@ -49,6 +49,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 #bsp::before{background:conic-gradient(var(--sc) calc(var(--st) * 360deg),rgba(255,255,255,.12) 0)}
 .btn.def#bs{background:rgba(240,140,30,.28)}.btn.def#bs.risk{background:rgba(225,45,45,.55);box-shadow:0 0 0 3px rgba(255,80,80,.7)}.btn.def#bs.on{background:rgba(240,140,30,.5)}
 .btn.def#bp{background:rgba(40,170,130,.28)}.btn.def#bp.on{background:rgba(40,170,130,.5)}
+#rtip{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);background:rgba(8,22,14,.9);color:#fff;border:1px solid var(--gold);border-radius:12px;padding:8px 12px;font:600 clamp(12px,3.4vw,14px)/1.35 Archivo,system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6}#rtip.on{opacity:1}#rtip b{color:var(--gold)}
 #flash{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(56px,16vw,120px);color:var(--gold);text-shadow:0 6px 0 #7a5a00,0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;z-index:7;white-space:nowrap;text-align:center}
 #flash small{display:block;font-size:.3em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5)}
 #flash.small{font-size:clamp(26px,7vw,44px);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45);background:rgba(8,20,12,.55);padding:6px 18px;border-radius:14px}
@@ -59,6 +60,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 <div id="joy"><div id="knob"></div></div>
 <div id="btns"><div class="btn" id="bsp"><span>SPRINT</span></div><div class="btn" id="bp"><span>PASS</span></div><div class="btn" id="bs"><span>SCHUSS</span></div></div>
 <div id="flash">TOR!</div>
+<div id="rtip"></div>
 
 <style>
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,24,12,.7);z-index:10;padding:10px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -337,10 +339,10 @@ function setupMatch(o){
   ball={x:W/2,y:L/2,z:0,vz:0,vx:0,vy:0,owner:null,target:null,rot:0,last:0,lastP:null,passer:null};score=[0,0];clock=0;half=false;poss=[0,0];events=[];
 }
 function kickoff(team){
-  shotQ=-9;qShotAt=0;ball.dt=null;ball.ind=false;ball.bp=null;
+  shotQ=-9;qShotAt=0;ball.dt=null;ball.ind=false;ball.bp=null;ball.varOff=null;if(clock<1)RTSEEN=new Set();refReset();
   for(const p of players){p.x=p.hx;p.y=p.hy;p.vx=p.vy=0;p.fx=0;p.fy=p.team?1:-1;p.kickCd=0;p.lunge=0;p.protect=0;p.fixed=false;p.setType=null;p.st=Math.min(1,p.st+0.15);}
   const k=players.find(p=>p.team===team&&p.role==='f')||players.find(p=>p.team===team&&p.role!=='gk')||players.find(p=>p.team===team);k.x=W/2;k.y=L/2+(team?-13:13);
-  koLock(team,k,1);ball.vx=ball.vy=0;ball.z=0;ball.vz=0;ball.passer=null;give(k);k.protect=99;ball.ko={team,k,t:clock,kx:k.x,ky:k.y};
+  koLock(team,k,1);ball.vx=ball.vy=0;ball.z=0;ball.vz=0;ball.passer=null;give(k);k.protect=99;k.delayT=0;k.delayW=0;ball.ko={team,k,t:clock,kx:k.x,ky:k.y};ruleTip('ko',true);
   human=MODE==='player'?me:(team===0?k:(players.find(p=>p.team===0&&p.role==='f')||players.find(p=>p.team===0)));
   cam.x=W/2;cam.y=L/2;charging=false;power=0;
 }
@@ -353,13 +355,48 @@ function koLock(team,k,hard){for(const p of players){if(p===k||p.role==='gk')con
     if(p.team!==team){const dx=p.x-W/2,d=hyp(dx,dy);if(d<96){const ux=d>1?dx/d:(p.x<W/2?-1:1),uy=d>1?dy/d:own;let nx=W/2+ux*96,ny=L/2+uy*96;if((ny-L/2)*own<14)ny=L/2+own*14;p.x=nx;p.y=ny;}}
     if(hard){p.vx=p.vy=0;}}}
 let HEADK=false;
+const RTIPS={offside:['Abseits','Beim Pass stand der Mitspieler näher zur gegnerischen Torlinie als Ball und vorletzter Gegner.'],backpass:['Rückpass','Spielt ein Mitspieler absichtlich mit dem Fuß oder per Einwurf zum Torwart, darf dieser den Ball nicht in die Hand nehmen.'],double:['Doppelberührung','Wer einen Standard ausführt, darf den Ball erst wieder spielen, wenn ein anderer Spieler ihn berührt hat.'],indirect:['Indirekter Freistoß','Ein Tor zählt nur, wenn noch ein zweiter Spieler den Ball berührt hat.'],throwgoal:['Einwurf','Aus einem Einwurf kann kein direktes Tor erzielt werden.'],hand:['Handspiel','Ball an Hand oder Arm, der den Körper unnatürlich vergrößert. Im eigenen Strafraum gibt es Elfmeter.'],handred:['Handspiel – Rot','Wer mit der Hand ein sicheres Tor verhindert, wird vom Platz gestellt.'],gk8:['8-Sekunden-Regel','Der Torwart darf den Ball höchstens 8 Sekunden in der Hand halten, sonst gibt es Eckstoß für den Gegner.'],var:['Videoassistent (VAR)','Überprüft Tore, Elfmeter und Rote Karten auf klare Fehler des Schiedsrichters.'],drop:['Schiedsrichterball','Trifft der Ball den Schiedsrichter und ändert sich dadurch das Spiel, wird mit Schiedsrichterball fortgesetzt.'],delay:['Spielverzögerung','Wer einen Standard absichtlich hinauszögert, sieht Gelb.'],shirt:['Torjubel','Wer beim Jubeln das Trikot auszieht, sieht Gelb.'],goalkick:['Abstoß','Gegner müssen den Strafraum verlassen, bis der Ball gespielt ist.'],pen:['Elfmeter','Alle außer Schütze und Torwart stehen außerhalb von Strafraum und Teilkreis, hinter dem Elfmeterpunkt. Der Torwart bleibt auf der Linie.'],ko:['Anstoß','Alle in der eigenen Hälfte, Gegner außerhalb des Mittelkreises, bis der Ball gespielt ist.'],foul:['Foul','Wer den Gegner statt den Ball trifft – vor allem von hinten –, verursacht Freistoß, im Strafraum Elfmeter.'],wall:['Mauer','Gegner halten 9,15 m Abstand; Angreifer müssen mindestens 1 m von der Mauer entfernt stehen.'],line:['Torlinie','Ein Tor zählt erst, wenn der Ball die Torlinie vollständig überquert hat.']};
+let rtipT=0,RTSEEN=new Set();
+function ruleTip(k,once){if(cfg.rtips===0||MODE==='train'||!RTIPS[k])return;if(once){if(RTSEEN.has(k))return;RTSEEN.add(k);}const el=document.getElementById('rtip');if(!el)return;el.innerHTML='<b>'+RTIPS[k][0]+':</b> '+RTIPS[k][1];el.classList.add('on');clearTimeout(rtipT);rtipT=setTimeout(()=>el.classList.remove('on'),4200);}
+function giveCard(q,kind){if(!q||!players.includes(q))return'';let card=kind;if(kind==='y'){q.yc=(q.yc||0)+1;q.s.yc++;card=q.yc>=2?'yr':'y';}
+  if(card==='y'||card==='yr'){if(LIVE&&q.team===0&&q.sid!=null)LIVE.yel.push(q.sid);if(q===me&&LIVE)LIVE.meYel++;}
+  refCard(card==='y'?'y':'r',q);const t=card==='y'?'Gelb: ':card==='yr'?'Gelb-Rot: ':'Rot: ';if(card!=='y'){q.s.rc++;sendOff(q);}return t+q.nm;}
+const REF={x:0,y:0,vx:0,vy:0,fx:0,fy:-1,ph:0,card:null,cardT:0,hitT:-9,on:false};
+function refCard(c,q){REF.card=c;REF.cardT=2.4;if(q){REF.x=clamp(q.x+28,10,W-10);REF.y=clamp(q.y+20,10,L-10);}}
+function refReset(){REF.on=!!LIVE&&MODE!=='train';REF.x=W/2+70;REF.y=L/2+55;REF.vx=REF.vy=0;REF.card=null;REF.cardT=0;}
+function refUpdate(dt){if(!REF.on)return;REF.cardT=Math.max(0,REF.cardT-dt);const o=ball.owner;let tx,ty,sp=175;
+  if(o&&o.fixed&&(o.setType==='free'||o.setType==='corner'||o.setType==='pen')){const gy=o.team===0?0:L,dx=W/2-ball.x,dy=gy-ball.y,d=hyp(dx,dy)||1;if(o.setType==='free'&&d<380){tx=ball.x+dx/d*92-dy/d*48;ty=ball.y+dy/d*92+dx/d*48;}else if(o.setType==='pen'){tx=W/2+130;ty=o.team===0?150:L-150;}else{tx=W/2+(ball.x<W/2?90:-90);ty=o.team===0?150:L-150;}sp=230;}
+  else{tx=ball.x+(ball.x<W/2?100:-100);ty=ball.y+(ball.y<L/2?70:-70);}
+  if(REF.cardT>0){tx=REF.x;ty=REF.y;}
+  for(const p of players){const dx=REF.x-p.x,dy=REF.y-p.y,d=hyp(dx,dy);if(d<34&&d>0.1){tx+=dx/d*(34-d)*2;ty+=dy/d*(34-d)*2;}}
+  if(!o){const bs=hyp(ball.vx,ball.vy);if(bs>60){const ux=ball.vx/bs,uy=ball.vy/bs,rx=REF.x-ball.x,ry=REF.y-ball.y,t=rx*ux+ry*uy;if(t>0&&t<320){const px=rx-ux*t,py=ry-uy*t,pd=hyp(px,py);if(pd<40){const sg=pd>0.5?1:(rnd()<0.5?-1:1),nx=pd>0.5?px/pd:-uy*sg,ny=pd>0.5?py/pd:ux*sg;tx=REF.x+nx*70;ty=REF.y+ny*70;sp=250;}}}}
+  tx=clamp(tx,12,W-12);ty=clamp(ty,12,L-12);const dx=tx-REF.x,dy=ty-REF.y,d=hyp(dx,dy),v=d>6?Math.min(sp,d*3):0;REF.vx+=((d?dx/d:0)*v-REF.vx)*Math.min(1,dt*4);REF.vy+=((d?dy/d:0)*v-REF.vy)*Math.min(1,dt*4);REF.x+=REF.vx*dt;REF.y+=REF.vy*dt;const s2=hyp(REF.vx,REF.vy);REF.spd=s2;REF.ph+=s2*dt*0.11;
+  if(s2>20){REF.fx=REF.vx/s2;REF.fy=REF.vy/s2;}else{const bx=ball.x-REF.x,by=ball.y-REF.y,bl=hyp(bx,by)||1;REF.fx=bx/bl;REF.fy=by/bl;}
+  if(state==='play'&&!o&&ball.z<20&&clock-REF.hitT>1.2&&hyp(ball.x-REF.x,ball.y-REF.y)<PR+BR-1&&hyp(ball.vx,ball.vy)>90){REF.hitT=clock;dropBall();}}
+function dropBall(){stops++;const T=ball.last??0;state='dead';freeze=1.3;pending={type:'drop',team:T,x:ball.x,y:ball.y};ball.owner=null;ball.target=null;ball.passer=null;ball.vx*=-0.25;ball.vy*=-0.25;charging=false;power=0;banner('Schiedsrichterball',false,'Ball hat den Schiedsrichter getroffen · '+TEAM[T].short);whistle(1);ruleTip('drop');}
+function drawRef(now){if(!REF.on||state==='replay'||state==='menu')return;const p=REF;
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(p.x+3,p.y+4,PR,PR*0.85,0,0,Math.PI*2);ctx.fill();
+  const sx=-p.fy,sy=p.fx,ph=p.ph,amp=Math.min(1,(p.spd||0)/120);ctx.fillStyle='#111';
+  for(const s_ of[-1,1]){const fw=PR*0.33+s_*Math.sin(ph)*PR*0.5*amp;ctx.beginPath();ctx.arc(p.x+sx*s_*PR*0.62+p.fx*fw,p.y+sy*s_*PR*0.62+p.fy*fw,PR*0.36,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#1b1b1b';ctx.strokeStyle='#f5d90a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,PR,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#e9b98a';ctx.beginPath();ctx.arc(p.x+p.fx*1.5,p.y+p.fy*1.5,PR*0.47,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2a2a2a';ctx.beginPath();ctx.arc(p.x-p.fx*0.5,p.y-p.fy*0.5,PR*0.36,0,Math.PI*2);ctx.fill();
+  if(p.cardT>0){const up=Math.min(1,(2.4-p.cardT)*6);ctx.strokeStyle='#e9b98a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x+PR*0.6,p.y);ctx.lineTo(p.x+PR*0.9,p.y-PR*1.6*up);ctx.stroke();ctx.fillStyle=p.card==='y'?'#ffd400':'#e5242b';ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.fillRect(p.x+PR*0.9-4,p.y-PR*1.6*up-12,8,12);ctx.strokeRect(p.x+PR*0.9-4,p.y-PR*1.6*up-12,8,12);}
+  const o=ball.owner;if(o&&o.fixed&&o.setType==='free'){const gy=o.team===0?0:L,dx=W/2-ball.x,dy=gy-ball.y,d=hyp(dx,dy)||1;if(d<380){const ux=dx/d,uy=dy/d,cx=ball.x+ux*92,cy=ball.y+uy*92;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.5;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(cx+uy*38,cy-ux*38);ctx.lineTo(cx-uy*38,cy+ux*38);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(ball.x,ball.y,BR+3,0,Math.PI*2);ctx.fill();}}}
+function handball(p){stops++;const T=1-p.team,gy=T===0?0:L,inBox=Math.abs(p.x-W/2)<200&&Math.abs(p.y-gy)<165;let lines=[],red=false;
+  if(ball.shot&&ball.shot.team===T&&Math.abs(p.y-gy)<70&&ball.vy*(gy-ball.y)>0){const t=(gy-ball.y)/ball.vy,ix=ball.x+ball.vx*t;if(Math.abs(ix-W/2)<GW/2)red=true;}
+  const c=red?giveCard(p,'red'):(ball.shot&&ball.shot.team===T&&rnd()<0.5)||rnd()<0.15?giveCard(p,'y'):'';if(c)lines.push(c);
+  state='dead';freeze=1.7;pending={type:inBox?'pen':'free',team:T,x:p.x,y:p.y,taker:null};ball.owner=null;ball.target=null;ball.passer=null;ball.vx*=0.15;ball.vy*=0.15;ball.vz=0;charging=false;power=0;
+  banner('Handspiel',inBox,(lines.join(' · ')||(p.nm))+' · '+(inBox?'Elfmeter':'Freistoß')+' '+TEAM[T].short);whistle(inBox?2:1);ruleTip(red?'handred':'hand');}
+function offMargin(p,m){const sg=p.team?1:-1;const ys=players.filter(q=>q.team!==p.team).map(q=>q.y).sort((a,b)=>sg<0?a-b:b-a);const line=ys[1];if(line==null)return 99;return sg<0?line-m.y:m.y-line;}
+function varOffside(p,m){if(!ball.offside||MODE==='train')return;const mg=offMargin(p,m);if(mg<14&&rnd()<0.35){ball.offside=null;ball.varOff={p:m,team:p.team,t:clock};}}
 function touch(p){if(ball.dt){if(p===ball.dt&&clock-ball.dtT>0.05){ball.dt=null;dtFoul(p);return true;}if(p!==ball.dt)ball.dt=null;}if(ball.ind&&p!==ball.indP)ball.ind=false;return false;}
-function dtFoul(p){stops++;state='dead';freeze=1.3;const T=1-p.team;pending={type:'free',team:T,x:clamp(ball.x,10,W-10),y:clamp(ball.y,10,L-10),taker:null,ind:true};ball.owner=null;ball.target=null;ball.passer=null;ball.vx*=0.2;ball.vy*=0.2;ball.ind=false;charging=false;power=0;banner('Doppelberührung',false,p.nm+' · Indirekter Freistoß '+TEAM[T].short);whistle(1);}
+function dtFoul(p){stops++;state='dead';freeze=1.3;const T=1-p.team;pending={type:'free',team:T,x:clamp(ball.x,10,W-10),y:clamp(ball.y,10,L-10),taker:null,ind:true};ball.owner=null;ball.target=null;ball.passer=null;ball.vx*=0.2;ball.vy*=0.2;ball.ind=false;charging=false;power=0;banner('Doppelberührung',false,p.nm+' · Indirekter Freistoß '+TEAM[T].short);whistle(1);ruleTip('double');}
 function give(p){
   if(MODE==='train'&&p.team===1&&state==='play'&&TR&&!TR.wait){ball.owner=null;ball.vx*=0.2;ball.vy*=0.2;trResult(false);return;}
   if(ball.offside){const off=ball.offside;ball.offside=null;if(off===p){ball.passer=null;callOffside(p);return;}}
   if(state==='play'&&touch(p))return;
-  p.feet=p.role==='gk'&&state==='play'&&ball.bp===p.team&&ball.last===p.team;if(p.feet&&p.team===0)banner('Rückpass',false,'Torwart darf nicht in die Hand nehmen');
+  if(ball.varOff&&p.team!==ball.varOff.team)ball.varOff=null;p.handT=0;
+  p.feet=p.role==='gk'&&state==='play'&&ball.bp===p.team&&ball.last===p.team;if(p.feet){if(p.team===0)banner('Rückpass',false,'Torwart darf nicht in die Hand nehmen');ruleTip('backpass');}
   const ps=ball.passer;
   if(ps&&ps!==p){if(ps.team===p.team){ps.s.ok++;p.from=ps;p.fromT=clock;}else ps.s.loss++;}
   if(p!==human&&ps&&p.role!=='gk'&&hyp(ball.vx,ball.vy)>300&&rnd()<0.05*(1.3-p.a.dri/99)&&state==='play'){ball.passer=null;ball.vx=ball.vx*0.3+(rnd()-0.5)*160;ball.vy=ball.vy*0.3+(rnd()-0.5)*160;p.kickCd=0.4;ball.lastP=p;ball.last=p.team;return;}
@@ -405,13 +442,13 @@ function choosePass(p,dir,maxD=640){
 function doPass(p,m,through){
   const offs=!['throw','corner','goalkick'].includes(p.setType)&&isOff(p,m);
   const sgp=p.team?1:-1,tx=m.x+m.vx*(through?0.5:0.25),ty=m.y+m.vy*(through?0.5:0.25)+(through?sgp*85:0),d=hyp(tx-p.x,ty-p.y),err=(rnd()-0.5)*(1-p.a.pas/99)*0.05,a=Math.atan2(ty-p.y,tx-p.x)+err;
-  kick(p,Math.cos(a),Math.sin(a),clamp(d*0.87+230,300,780));ball.target=m;ball.passer=p;ball.offside=offs?m:null;p.s.pas++;
+  kick(p,Math.cos(a),Math.sin(a),clamp(d*0.87+230,300,780));ball.target=m;ball.passer=p;ball.offside=offs?m:null;varOffside(p,m);p.s.pas++;
   if(p.team===0&&MODE!=='player'){human=m;switchT=0.8;}
 }
 function doLob(p,m){
   const sg=p.team?1:-1,tx=m.x+m.vx*0.6,ty=m.y+m.vy*0.6+sg*15,dx=tx-p.x,dy=ty-p.y,d=hyp(dx,dy)||1,T=clamp(d/520,0.5,1.25),a=Math.atan2(dy,dx)+(rnd()-0.5)*(1-p.a.pas/99)*0.08;
   const offs=!['throw','corner','goalkick'].includes(p.setType)&&isOff(p,m);
-  kick(p,Math.cos(a),Math.sin(a),d/T*1.08,450*T);const real=players.includes(m);ball.target=real?m:null;ball.passer=p;ball.offside=offs&&real?m:null;p.s.pas++;
+  kick(p,Math.cos(a),Math.sin(a),d/T*1.08,450*T);const real=players.includes(m);ball.target=real?m:null;ball.passer=p;ball.offside=offs&&real?m:null;if(real)varOffside(p,m);p.s.pas++;
   if(real&&p.team===0&&MODE!=='player'){human=m;switchT=1.4;}
 }
 const passAI=(p,m)=>{const d=hyp(m.x-p.x,m.y-p.y),t=TT[p.team]||{},th=t.long?300:t.short?520:400;return d>th||(d>220&&laneBlock(p,m)>=1.4)?doLob(p,m):doPass(p,m);};
@@ -617,20 +654,20 @@ function pickup(){
     const tg=ball.target;if(tg&&tg.kickCd<=0&&ball.z<28&&hyp(tg.x-ball.x,tg.y-ball.y)<=PR+BR+8){give(tg);return;}
     if(ball.z>=34)return;
     const fk_=clock-(ball.fk??-9)<0.6;for(const p of players){if(p.kickCd>0||p.role==='gk')continue;if(fk_&&ball.z>=(p.wallJ||16))continue;const d=hyp(p.x-ball.x,p.y-ball.y);if(d>PR+BR+6)continue;
-      const dG=hyp(W/2-p.x,(p.team?L:0)-p.y);if(p.team!==ball.last||dG<240){header(p);return;}}
+      const dG=hyp(W/2-p.x,(p.team?L:0)-p.y);if(p.team!==ball.last||dG<240){if(p.team!==ball.last&&state==='play'&&MODE!=='train'&&rnd()<0.03){handball(p);return;}header(p);return;}}
     return;
   }
   for(const p of players){
     if(p.kickCd>0||(ball.over&&ball.z>10))continue;const gb=p.role==='gk'&&inOwnBox(p)&&!(ball.bp===p.team&&ball.last===p.team),d=hyp(p.x-ball.x,p.y-ball.y),reach=PR+BR+(gb?5+p.a.gk/18:3);if(d>reach)continue;
     const lim=gb?1300:(ball.target===p?950:640);
-    if(sp>lim){const dd=d||1;ball.vx=ball.vx*0.45+(ball.x-p.x)/dd*120;ball.vy=ball.vy*0.45+(ball.y-p.y)/dd*120;if(touch(p))return;p.kickCd=0.2;ball.last=p.team;ball.lastP=p;ball.bp=null;if(p.role==='gk')SND.oh();continue;}
+    if(sp>lim){const dd=d||1;ball.vx=ball.vx*0.45+(ball.x-p.x)/dd*120;ball.vy=ball.vy*0.45+(ball.y-p.y)/dd*120;if(p.role!=='gk'&&p.team!==ball.last&&state==='play'&&MODE!=='train'&&rnd()<0.07){handball(p);return;}if(touch(p))return;p.kickCd=0.2;ball.last=p.team;ball.lastP=p;ball.bp=null;if(p.role==='gk')SND.oh();continue;}
     if(d<bd){bd=d;best=p;}
   }
   if(best)give(best);
 }
-const SETNAME={throw:'Einwurf',corner:'Ecke',goalkick:'Abstoß',free:'Freistoß',pen:'Elfmeter'};
+const SETNAME={throw:'Einwurf',corner:'Ecke',goalkick:'Abstoß',free:'Freistoß',pen:'Elfmeter',drop:'Schiedsrichterball'};
 const inOwnBox=p=>Math.abs(p.x-W/2)<200&&(p.team===0?p.y>L-165:p.y<165);
-function callOffside(q){stops++;state='dead';freeze=1.3;pending={type:'free',team:1-q.team,x:q.x,y:q.y,taker:null};ball.owner=null;ball.target=null;ball.vx*=0.3;ball.vy*=0.3;charging=false;power=0;banner('Abseits',false,q.nm+' · Freistoß '+TEAM[1-q.team].short);whistle(1);}
+function callOffside(q){stops++;state='dead';freeze=1.3;pending={type:'free',team:1-q.team,x:q.x,y:q.y,taker:null,ind:true};ball.owner=null;ball.target=null;ball.vx*=0.3;ball.vy*=0.3;charging=false;power=0;banner('Abseits',false,q.nm+' · Indirekter Freistoß '+TEAM[1-q.team].short);whistle(1);ruleTip('offside');}
 function sendOff(q){
   offStats[q.team].push(q.s);players=players.filter(x=>x!==q);
   if(ball.target===q)ball.target=null;if(passTarget===q)passTarget=null;
@@ -654,12 +691,15 @@ function callFoul(q,o,behind){
   if(card==='y'||card==='yr'){if(q.team===0&&q.sid!=null)LIVE.yel.push(q.sid);if(q===me)LIVE.meYel++;}
   const lines=[];if(card==='y')lines.push('Gelb: '+q.nm);if(card==='yr')lines.push('Gelb-Rot: '+q.nm);if(card==='red')lines.push('Rot: '+q.nm);
   let inj='';if(rnd()<0.08*(o===me?0.5:1)*(o.st<0.25?2:1))inj=injure(o);if(inj)lines.push(inj);
+  if(card)refCard(card==='y'?'y':'r',q);
   const off=card==='yr'||card==='red';if(off){q.s.rc++;sendOff(q);}
   const adv=!inBox&&ball.owner===o&&(T===0?o.y<L*0.45:o.y>L*0.55)&&!inj&&q!==me&&rnd()<0.7;
   if(adv){banner('Vorteil',false,lines.join(' · ')||'Foul von '+q.nm);o.protect=0.6;return;}
-  state='dead';freeze=1.6;pending={type:inBox?'pen':'free',team:T,x:o.x,y:o.y,taker:o};
+  const edge=Math.min(Math.abs(200-Math.abs(o.x-W/2)),Math.abs(165-Math.abs(o.y-gy)));const refBox=edge<14&&Math.abs(o.x-W/2)<214&&Math.abs(o.y-gy)<179&&MODE!=='train'&&rnd()<0.3?!inBox:inBox;
+  state='dead';freeze=1.6;pending={type:refBox?'pen':'free',team:T,x:o.x,y:o.y,taker:o};
+  if(refBox!==inBox){freeze=4.4;pending.seq=[[3.0,()=>{banner('VAR-Check',true,'Foul im oder außerhalb des Strafraums?');ruleTip('var');}],[1.4,()=>{pending.type=inBox?'pen':'free';banner(inBox?'Elfmeter!':'Kein Elfmeter',true,'VAR: Foul '+(inBox?'im':'außerhalb des')+' Strafraums');whistle(1);}]];}
   ball.passer=null;ball.owner=null;ball.target=null;ball.vx=ball.vy=0;charging=false;power=0;
-  banner(inBox?'Elfmeter!':'Foul',inBox,lines.join(' · ')||(SETNAME[inBox?'pen':'free']+' · '+TEAM[T].short));whistle(inBox?2:1);
+  banner(refBox?'Elfmeter!':'Foul',refBox,lines.join(' · ')||(SETNAME[refBox?'pen':'free']+' · '+TEAM[T].short));whistle(refBox?2:1);ruleTip(refBox?'foul':'foul',true);
 }
 function checkOut(){
   const o=ball.owner;if(o&&(o.fixed||(o.role==='gk'&&!o.feet)))return false;
@@ -669,8 +709,9 @@ function checkOut(){
     if(!mouth||ball.z>=24){if(ball.y<BR){ball.y=BR;ball.vy=Math.abs(ball.vy)*0.7;}if(ball.y>L-BR){ball.y=L-BR;ball.vy=-Math.abs(ball.vy)*0.7;}}
     if(o){o.x=clamp(o.x,10,W-10);o.y=clamp(o.y,10,L-10);}return false;}
   if(woodwork())return false;
-  if(ball.y<0&&mouth&&ball.z<24&&!ball.over){goal(0);return true;}
-  if(ball.y>L&&mouth&&ball.z<24&&!ball.over){goal(1);return true;}
+  if(ball.y<-BR&&mouth&&ball.z<24&&!ball.over){goal(0);return true;}
+  if(ball.y>L+BR&&mouth&&ball.z<24&&!ball.over){goal(1);return true;}
+  if(mouth&&ball.z<24&&!ball.over&&(ball.y<0||ball.y>L))return false;
   if((ball.y<-BR||ball.y>L+BR)&&ball.shot&&clock-ball.shot.t<4){const dpost=Math.abs(Math.abs(ball.x-W/2)-GW/2);shotNote=ball.over||ball.z>=24?'Drüber!':dpost<35?'Knapp vorbei!':'Weit vorbei';ball.shot=null;}
   if(ball.x<-BR||ball.x>W+BR){out('throw',1-ball.last,ball.x<0?0:W,clamp(ball.y,14,L-14));return true;}
   if(ball.y<-BR){if(ball.last===1)out('corner',0,ball.x<W/2?0:W,0);else out('goalkick',1,0,0);return true;}
@@ -725,6 +766,7 @@ function doSetPiece(pd){
     else{let bd=1e9;for(const p of players){if(p.team!==team||p.role==='gk')continue;const d=hyp(p.x-bx,p.y-by);if(d<bd){bd=d;taker=p;}}}
     const sid_=team===0&&LIVE?(type==='pen'?LIVE.pen:LIVE.fk):null;if(sid_!=null){const t_=players.find(q=>q.team===0&&q.sid===sid_);if(t_)taker=t_;}
   }
+  else if(type==='drop'){bx=clamp(x,20,W-20);by=clamp(y,20,L-20);fx=0;fy=team===0?-1:1;const gyO=team===0?L:0;if(Math.abs(bx-W/2)<200&&Math.abs(by-gyO)<165)taker=players.find(p=>p.team===team&&p.role==='gk');if(!taker){let bd=1e9;for(const p of players){if(p.team!==team||p.role==='gk')continue;const d=hyp(p.x-bx,p.y-by);if(d<bd){bd=d;taker=p;}}}}
   else{
     bx=x===0?5:W-5;
     if(type==='throw'){by=y;fx=x===0?1:-1;fy=0;}
@@ -735,14 +777,18 @@ function doSetPiece(pd){
   taker.x=bx-fx*(PR+BR-1);taker.y=by-fy*(PR+BR-1);taker.fx=fx;taker.fy=fy;taker.vx=taker.vy=0;
   give(taker);taker.fixed=true;taker.setType=type;taker.protect=99;taker.holdT=type==='goalkick'?-0.4:0;
   ball.x=bx;ball.y=by;ball.z=0;ball.vz=0;
-  const RD=type==='throw'?20:85;for(const q of players){if(q.team===team)continue;const d=hyp(q.x-bx,q.y-by);if(d<RD){const ux=d?(q.x-bx)/d:-fx,uy=d?(q.y-by)/d:-fy;q.x=clamp(bx+ux*RD,10,W-10);q.y=clamp(by+uy*RD,10,L-10);}}
+  const RD=type==='throw'?20:type==='drop'?38:85;for(const q of players){if(q.team===team)continue;const d=hyp(q.x-bx,q.y-by);if(d<RD){const ux=d?(q.x-bx)/d:-fx,uy=d?(q.y-by)/d:-fy;q.x=clamp(bx+ux*RD,10,W-10);q.y=clamp(by+uy*RD,10,L-10);}}
   if(type==='free'&&pd.ind)setTimeout(()=>banner('Indirekter Freistoß',false,'Direkt kein Tor möglich'),40);
   if(type==='pen'){const top=team===0;for(const q of players){if(q===taker)continue;if(q.role==='gk'&&q.team!==team){q.x=W/2;q.y=top?22:L-22;q.vx=q.vy=0;q.fx=0;q.fy=top?1:-1;q.fixed=true;q.setType='wall';q.dive=null;continue;}if(Math.abs(q.x-W/2)<215&&(top?q.y<205:q.y>L-205))q.y=top?208+rnd()*45:L-208-rnd()*45;}}
   if(type==='free'&&hyp(W/2-bx,gy-by)<360){const defs=players.filter(q=>q.team!==team&&q.role!=='gk').sort((a,b)=>hyp(a.x-bx,a.y-by)-hyp(b.x-bx,b.y-by)).slice(0,3),px=-fy,py=fx;defs.forEach((q,i)=>{q.x=clamp(bx+fx*92+px*(i-1)*19,5,W-5);q.y=clamp(by+fy*92+py*(i-1)*19,5,L-5);q.vx=q.vy=0;q.fixed=true;q.setType='wall';q.wallJ=13+rnd()*7;});}
   if(type==='corner')arrangeBox(team,taker,5);
   else if(type==='free'&&hyp(W/2-bx,gy-by)<380)arrangeBox(team,taker,4);
   else if(type==='throw')arrangeThrow(team,taker,bx,by);
-  if(team===0&&type!=='goalkick'&&MODE!=='player'){human=taker;switchT=1;}
+  if(type==='free'&&hyp(W/2-bx,gy-by)<360){const wl=players.filter(q=>q.setType==='wall');for(const q of players){if(q.team!==team||q===taker)continue;for(const w of wl){const d=hyp(q.x-w.x,q.y-w.y);if(d<PR*2+10){const k=(PR*2+10-d)/(d||1);q.x+=(q.x-w.x)*k||12;q.y+=(q.y-w.y)*k;}}}if(wl.length)ruleTip('wall',true);}
+  if(type==='drop'){taker.fixed=false;taker.setType=null;taker.protect=0.6;}
+  taker.delayT=0;taker.delayW=0;
+  if(type==='goalkick')ruleTip('goalkick',true);if(type==='pen')ruleTip('pen',true);
+  if(team===0&&type!=='goalkick'&&taker.role!=='gk'&&MODE!=='player'){human=taker;switchT=1;}
   if(type==='pen'&&team===1&&MODE!=='player')setTimeout(()=>banner('Dein Torwart',false,'Joystick zur Seite halten = Sprungrichtung'),50);
   state='play';
 }
@@ -766,12 +812,14 @@ function tackles(dt){
 function banner(t,big,sub){flash.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'');flash.classList.toggle('small',!big);flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');}
 function goal(team){
   if(MODE==='train'){trResult(team===0);return;}
-  if(ball.ind){const ip=ball.indP;ball.ind=false;ball.dt=null;shotNote='Kein Tor – '+(ip&&ip.setType==='throw'||ball.indT==='throw'?'direkt aus Einwurf':'indirekter Freistoß');if(ip&&ip.team===team)out('goalkick',1-team,0,0);else out('corner',team,ball.x<W/2?0:W,team===0?0:L);return;}
+  if(ball.varOff&&ball.varOff.team===team&&clock-ball.varOff.t<15){const vo=ball.varOff;ball.varOff=null;stops+=2;state='dead';freeze=4.6;pending={type:'free',team:1-team,x:clamp(vo.p.x,10,W-10),y:clamp(vo.p.y,10,L-10),taker:null,ind:true,seq:[[3.0,()=>{banner('VAR-Check',true,'Mögliches Abseits vor dem Tor');ruleTip('var');}],[1.5,()=>{banner('Kein Tor',true,'VAR: '+vo.p.nm+' stand im Abseits');whistle(1);ruleTip('offside');}]]};ball.owner=null;ball.passer=null;charging=false;power=0;banner(team===0?'TOR?':'Gegentor?',true,'Der Videoassistent prüft …');return;}
+  if(ball.ind){const ip=ball.indP;ball.ind=false;ball.dt=null;const tg=ball.indT==='throw';shotNote='Kein Tor – '+(tg?'direkt aus Einwurf':'indirekter Freistoß');ruleTip(tg?'throwgoal':'indirect');if(ip&&ip.team===team)out('goalkick',1-team,0,0);else out('corner',team,ball.x<W/2?0:W,team===0?0:L);return;}
   score[team]++;stops++;const sc=ball.lastP,min=gameMin();let nm='',own=false;
   if(sc&&sc.team===team){sc.s.g++;nm=sc.nm;if(sc.from&&sc.from!==sc&&sc.from.team===team&&clock-sc.fromT<12)sc.from.s.a++;}else own=true;
   events.push({t:team,min,nm:own?'Eigentor':nm});
   state='dead';freeze=2.6;pending={kick:1-team,goal:true,sc:own?null:sc,team};shake=10;ball.owner=null;ball.passer=null;charging=false;power=0;
-  banner(team===0?'TOR!':'Gegentor',true,(nm?nm+' · ':'')+score[0]+':'+score[1]+(own?' (Eigentor)':''));if(team===0)SND.goal();else SND.oh();
+  banner(team===0?'TOR!':'Gegentor',true,(nm?nm+' · ':'')+score[0]+':'+score[1]+(own?' (Eigentor)':''));
+  if(!own&&sc&&players.includes(sc)&&MODE!=='train'&&rnd()<0.04){pending.seq=[[1.2,()=>{const c=giveCard(sc,'y');banner('Gelbe Karte',false,(c||sc.nm)+' · Trikot beim Jubeln ausgezogen');ruleTip('shirt');}]];}if(team===0)SND.goal();else SND.oh();
   try{cfg.vib&&navigator.vibrate&&navigator.vibrate(team===0?[60,40,120]:80);}catch(_){}
 }
 
@@ -780,7 +828,8 @@ function update(dt){
   if(state==='dead'){
     if(pendingSubs.length&&LIVE)flushSubs();
     if(pending&&pending.goal)recFrame(dt);
-    freeze-=dt;ballMove(dt);if(pending&&pending.goal)netClamp();
+    freeze-=dt;ballMove(dt);if(pending&&pending.goal)netClamp();refUpdate(dt);
+    if(pending&&pending.seq){for(const it of pending.seq)if(!it[2]&&freeze<=it[0]){it[2]=1;it[1]();}}
     const jb=pending&&pending.goal&&pending.sc&&players.includes(pending.sc)?pending.sc:null;
     for(const p of players){let tx=null,ty=null;if(jb&&p.team===pending.team){if(p===jb){tx=p.x<W/2?20:W-20;ty=p.team===0?20:L-20;}else if(p.role!=='gk'){const ia=players.indexOf(p)*2.4;tx=jb.x+Math.cos(ia)*(26+(players.indexOf(p)%3)*9);ty=jb.y+Math.sin(ia)*(26+(players.indexOf(p)%3)*9);}}
       if(tx!=null){const dx=tx-p.x,dy=ty-p.y,d=hyp(dx,dy);const sp=p===jb?230:200,k=d>(p===jb?4:6)?1:0;p.vx+=(dx/(d||1)*sp*k-p.vx)*Math.min(1,dt*5);p.vy+=(dy/(d||1)*sp*k-p.vy)*Math.min(1,dt*5);p.spd=hyp(p.vx,p.vy);p.ph=(p.ph||0)+p.spd*dt*0.11;if(d>2){p.fx=dx/d;p.fy=dy/d;}}
@@ -834,7 +883,9 @@ function update(dt){
   if(ball.ko){const K=ball.ko,k_=K.k;if(ball.owner!==k_){ball.ko=null;k_.protect=0;}else{koLock(K.team,k_,0);k_.x=K.kx;k_.y=K.ky;k_.vx=k_.vy=0;k_.lunge=0;k_.protect=99;
     if(k_!==human&&clock-K.t>1.0){const bm=koMate(k_)||players.filter(m=>m.team===k_.team&&m!==k_&&m.role!=='gk').sort((a,b)=>hyp(a.x-k_.x,a.y-k_.y)-hyp(b.x-k_.x,b.y-k_.y))[0];if(bm){doPass(k_,bm,false);k_.protect=0;}}
     else if(k_===human&&clock-K.t>4&&!K.hint){K.hint=1;banner('Anstoß: Pass drücken',false,'Ball rollt erst nach dem Pass');}}}
-  restartLock();
+  restartLock();refUpdate(dt);
+  {const o=ball.owner;if(o&&o.role==='gk'&&!o.feet&&!o.fixed&&inOwnBox(o)){o.handT=(o.handT||0)+dt;if(o.handT>8){o.handT=0;stops++;out('corner',1-o.team,o.x<W/2?0:W,o.team===0?L:0);ruleTip('gk8');return;}}
+   const rs=o&&(o.fixed||(ball.ko&&ball.ko.k===o));if(rs&&o===human&&MODE!=='train'){o.delayT=(o.delayT||0)+dt;if(o.delayT>10&&!o.delayW){o.delayW=1;banner('Schiedsrichter',false,'Bitte Spiel fortsetzen!');}if(o.delayT>20&&o.delayW===1){o.delayW=2;const c=giveCard(o,'y');banner('Gelbe Karte',false,(c||o.nm)+' · Spielverzögerung');ruleTip('delay');if(!players.includes(o))return;}}}
   {const g=ball.owner,rad=g?(g.role==='gk'&&inOwnBox(g)&&!g.feet?95:g.fixed&&(g.setType==='free'||g.setType==='corner')?90:g.fixed&&g.setType==='throw'?32:0):0;if(rad)for(const q of players){if(q.team===g.team)continue;const dx=q.x-g.x,dy=q.y-g.y,d=hyp(dx,dy)||1;if(d<rad){const k=(g.fixed?1:Math.min(1,dt*7))*(rad-d);q.x+=dx/d*k;q.y+=dy/d*k;if(q.lunge>0)q.lunge=0;}}}
   if(ball.owner)ballOwned(dt);else ballMove(dt);
   if(checkOut())return;
@@ -953,6 +1004,7 @@ function render(now){
   if(state==='dead'&&pending&&pending.goal){const top=ball.y<L/2,ny=top?-18:L+18,wob=Math.sin(now*28)*3*Math.max(0,freeze-1.2);ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(clamp(ball.x,W/2-GW/2+20,W/2+GW/2-20),ny+(top?-wob:wob),26+wob,8+Math.abs(wob),0,0,Math.PI*2);ctx.stroke();}
   const RP=state==='replay'&&rp&&RB.length?rpFrame():null,vis=RP?RP.ps:players;
   for(const p of vis.slice().sort((a,b)=>a.y-b.y))drawPlayer(p,now);
+  drawRef(now);
   drawBall(RP?RP.b:ball);
   ctx.restore();
   if(LIVE&&LIVE.night&&state!=='menu'){const gr=ctx.createRadialGradient(SW/2,SH/2,Math.min(SW,SH)*0.2,SW/2,SH/2,Math.max(SW,SH)*0.75);gr.addColorStop(0,'rgba(5,10,35,.18)');gr.addColorStop(1,'rgba(5,10,35,.55)');ctx.fillStyle=gr;ctx.fillRect(0,0,SW,SH);}
@@ -1101,7 +1153,7 @@ function settingsMenu(){
   const r=()=>settingsMenu(),G=(t,x)=>`<div class="box"><b>${t}</b><div class="cols" style="margin-top:6px">${x}</div></div>`,F=(l,x)=>`<div><div class="lab">${l}</div>${x}</div>`;
   show(`<h2>Einstellungen</h2>
   ${quickSet()}
-  ${G('🎬 Anzeige',F('Tor-Wiederholung',seg('rpl',['An','Aus'],cfg.replay?0:1)))}
+  ${G('🎬 Anzeige',F('Tor-Wiederholung',seg('rpl',['An','Aus'],cfg.replay?0:1))+F('Regel-Erklärungen',seg('rtip',['An','Aus'],cfg.rtips===0?1:0)))}
   ${G('🎮 Steuerung',F('Knopfgröße',seg('bsz',['Klein','Mittel','Groß'],cfg.bsz))+F('Knöpfe auf Seite',seg('lh',['Rechts','Links'],cfg.left?1:0))+F('Vibration',seg('vib',['An','Aus'],cfg.vib?0:1)))}
   ${G('🔊 Ton',F('Ton',seg('snd',['An','Aus'],cfg.snd?0:1))+F('Effekte-Lautstärke',seg('vfx',['Aus','Leise','Laut'],cfg.vfx))+F('Musik im Menü',seg('mus',['Aus','Leise','Laut'],cfg.music?cfg.vmu:0)))}
   ${G('🖥️ Grafik',F('Zoom',seg('zm',['Nah','Mittel','Weit'],cfg.zoom))+F('Leistungsmodus (ältere Handys)',seg('low',['Aus','An'],cfg.low?1:0)))}
@@ -1110,7 +1162,7 @@ function settingsMenu(){
   <button class="main" data-act="back">Zurück</button>`,{
     back:home,sav:saveScreen,car:careerMenu,...quickActs(r),
     seg_dur:v=>{cfg.dur=+v;saveCfg();r();},seg_wx:v=>{cfg.wx=v==='1';saveCfg();r();},seg_rpl:v=>{cfg.replay=v==='0';saveCfg();r();},
-    seg_bsz:v=>{cfg.bsz=+v;saveCfg();applyCtl();r();},seg_lh:v=>{cfg.left=v==='1';saveCfg();applyCtl();r();},seg_vib:v=>{cfg.vib=v==='0';saveCfg();r();},seg_aim:v=>{cfg.aimHint=v==='0'?1:0;saveCfg();r();},
+    seg_bsz:v=>{cfg.bsz=+v;saveCfg();applyCtl();r();},seg_lh:v=>{cfg.left=v==='1';saveCfg();applyCtl();r();},seg_vib:v=>{cfg.vib=v==='0';saveCfg();r();},seg_rtip:v=>{cfg.rtips=v==='0'?1:0;saveCfg();r();},seg_aim:v=>{cfg.aimHint=v==='0'?1:0;saveCfg();r();},
     seg_snd:v=>{cfg.snd=v==='0';saveCfg();r();},seg_vfx:v=>{cfg.vfx=+v;saveCfg();ac();r();},seg_mus:v=>{cfg.music=v!=='0';if(v!=='0')cfg.vmu=+v;saveCfg();ac();r();},
     seg_zm:v=>{cfg.zoom=+v;saveCfg();resize();r();},seg_low:v=>{cfg.low=v==='1';saveCfg();resize();PC=null;r();}
   });
@@ -2145,7 +2197,7 @@ window.__g={get state(){return state},startLive,playFriendly,hub,home,update,cam
 }
 </script>
 <script>/* App: Installation + Updates nur im Menü (nur auf GitHub Pages aktiv) */
-(()=>{const V='1.7.2',NEWS=['Abstoß: Gegner müssen den Strafraum verlassen, bis der Ball gespielt ist','Rückpass-Regel: Torwart nimmt absichtliche Rückpässe (Fuß, Einwurf) nicht in die Hand – er spielt mit dem Fuß und kann angegriffen werden','Doppelberührung bei Anstoß, Freistoß, Ecke, Einwurf, Abstoß und Elfmeter = indirekter Freistoß','Einwurf: Gegner 2 m Abstand, kein direktes Tor aus dem Einwurf','Elfmeter: alle anderen außerhalb von Strafraum und Teilkreis, hinter dem Elfmeterpunkt, Torwart auf der Linie','Anstoß nach den Regeln: Ball liegt still, bis der Anstoß-Pass gespielt ist, alle bleiben bis dahin in der eigenen Hälfte, Gegner außerhalb des Mittelkreises','Keine Zielhilfe mehr: Der Schuss geht genau dorthin, wohin du zielst (mit Streuung je nach Stärke)','Schuss-Pfeil rot/gelb/grün entfernt','21 Länder auf 5 Kontinenten: erst Kontinent, dann Land wählen','Jedes Land mit echten Städten, eigener Währung, Liga- und Pokalnamen','Internationale Gegner kommen vom eigenen Kontinent','Heim- und Auswärtstrikot als eigene Knöpfe: Muster, Haupt- und Zweitfarbe getrennt wählen','Zweitfarbe für Trikotmuster wählbar, z. B. Rot-Gelb gestreift','Länderflaggen werden auf allen Geräten richtig angezeigt','Neue Länder: Deutschland (Standard), England, Spanien, Italien, Frankreich, Niederlande – mit echten Ligagrößen','Heim- und Auswärtstrikot wählbar, Muster mit Vorschau','Deutschland mit Relegation wie im echten Fußball','Ligapokal für die Ligen 1–4 (7 Runden, wie in England)','Endspiele und Playoff-Finale im ausverkauften Nationalstadion – ohne Heimvorteil','Finalisten bekommen einen Anteil der Finaleinnahmen','England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
+(()=>{const V='1.8.0',NEWS=['Schiedsrichter auf dem Platz: läuft mit, steht bei Freistößen an der Mauer (Spray-Linie) und zeigt Karten','Handspiel: Freistoß bzw. Elfmeter, Gelb beim Blocken eines Schusses, Rot bei verhindertem Tor','VAR prüft knappes Abseits vor Toren und Fouls an der Strafraumgrenze','8-Sekunden-Regel für Torwart, Spielverzögerung = Gelb, Schiedsrichterball, Tor erst bei vollem Überqueren der Linie, Gelb für Trikot-Ausziehen, Abseits = indirekter Freistoß, Mauer-Abstand 1 m','Regel-Erklärung bei jedem Pfiff (in den Einstellungen abschaltbar)','Abstoß: Gegner müssen den Strafraum verlassen, bis der Ball gespielt ist','Rückpass-Regel: Torwart nimmt absichtliche Rückpässe (Fuß, Einwurf) nicht in die Hand – er spielt mit dem Fuß und kann angegriffen werden','Doppelberührung bei Anstoß, Freistoß, Ecke, Einwurf, Abstoß und Elfmeter = indirekter Freistoß','Einwurf: Gegner 2 m Abstand, kein direktes Tor aus dem Einwurf','Elfmeter: alle anderen außerhalb von Strafraum und Teilkreis, hinter dem Elfmeterpunkt, Torwart auf der Linie','Anstoß nach den Regeln: Ball liegt still, bis der Anstoß-Pass gespielt ist, alle bleiben bis dahin in der eigenen Hälfte, Gegner außerhalb des Mittelkreises','Keine Zielhilfe mehr: Der Schuss geht genau dorthin, wohin du zielst (mit Streuung je nach Stärke)','Schuss-Pfeil rot/gelb/grün entfernt','21 Länder auf 5 Kontinenten: erst Kontinent, dann Land wählen','Jedes Land mit echten Städten, eigener Währung, Liga- und Pokalnamen','Internationale Gegner kommen vom eigenen Kontinent','Heim- und Auswärtstrikot als eigene Knöpfe: Muster, Haupt- und Zweitfarbe getrennt wählen','Zweitfarbe für Trikotmuster wählbar, z. B. Rot-Gelb gestreift','Länderflaggen werden auf allen Geräten richtig angezeigt','Neue Länder: Deutschland (Standard), England, Spanien, Italien, Frankreich, Niederlande – mit echten Ligagrößen','Heim- und Auswärtstrikot wählbar, Muster mit Vorschau','Deutschland mit Relegation wie im echten Fußball','Ligapokal für die Ligen 1–4 (7 Runden, wie in England)','Endspiele und Playoff-Finale im ausverkauften Nationalstadion – ohne Heimvorteil','Finalisten bekommen einen Anteil der Finaleinnahmen','England: echte Ligagrößen (20/24/22 Teams) mit 38–46 Spieltagen','Echte Auf- und Abstiegsregeln mit Playoffs – Halbfinale und Finale spielst du selbst','Städte nach Ligen: oben die Premier-League-Städte, darunter Championship usw.','Versionsnummer im Hauptmenü, Updates laden zuverlässiger','Karriere in England (echte Städte, erfundene Vereinsnamen) oder Deutschland','Dein Vereins-Spielstand spielt jetzt in England, deutsche Vereine in den internationalen Cups','Karten in der Statistik ohne Zeilenumbruch','Zielhilfe nimmt die freie kurze Ecke','Mittelkreis leuchtet beim Anstoß, Rückpass mit Pass-Knopf','Halbzeit zeigt die neue Spielrichtung','Seitenwechsel erst zum Anpfiff der 2. Halbzeit','Anstoß: Gegner bleiben außerhalb des Mittelkreises','Schwierigkeit, Spieldauer & Wetter in einem Knopf „Spiel-Einstellungen“ – gilt als Standard','Aufgeräumtes Hauptmenü, alle Einstellungen unter ⚙️','Karriere: Spieler oder Verein wählen, 3 Spielstände','Spieldauer und Wetter direkt beim Freundschaftsspiel'];
 window.GOLAZO_V=V;document.querySelectorAll('.gzver').forEach(e=>e.textContent='Version '+V);if(!location.hostname.endsWith('github.io'))return;
 const h=document.head,L=(r,u,x)=>{const l=document.createElement('link');l.rel=r;l.href=u;if(x)Object.assign(l,x);h.append(l)};
 L('manifest','manifest.webmanifest');L('apple-touch-icon','icon-192.png');L('icon','icon-192.png',{type:'image/png'});
